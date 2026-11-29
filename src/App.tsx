@@ -171,17 +171,17 @@ const MainLayout: React.FC = () => {
 /** Full-screen message used while we check the session or when it fails. */
 const Screen: React.FC<{ title: string; detail?: string; onRetry?: () => void }> = ({ title, detail, onRetry }) => (
   <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-white p-6 text-center text-neutral-700 dark:bg-[#212121] dark:text-neutral-200">
-    <span className="w-20 h-20 rounded-[22px] bg-[#0494f4] overflow-hidden flex items-center justify-center shadow-lg shadow-[#0494f4]/25">
+    <span className="w-20 h-20 rounded-2xl bg-[#0494f4] overflow-hidden flex items-center justify-center">
       <img src="/icon-192.png" alt="Bansify Mail" className="w-full h-full object-cover" />
     </span>
-    <p className="text-[19px] font-black tracking-tight">
+    <p className="text-lg font-semibold">
       <span className="text-[#0494f4]">Bansify</span>{' '}
       <span className="text-neutral-900 dark:text-white">Mail</span>
     </p>
-    <p className="text-base font-semibold -mt-2">{title}</p>
+    <p className="text-base font-medium -mt-2">{title}</p>
     {/* Gmail-style indeterminate line while the account is checked */}
     {!onRetry && (
-      <div className="mt-1 h-[3px] w-40 overflow-hidden rounded-full bg-neutral-200 dark:bg-[#333333]">
+      <div className="mt-1 h-1 w-40 overflow-hidden rounded-full bg-neutral-200 dark:bg-[#333333]">
         <div className="h-full w-1/3 animate-[loading_1.2s_ease-in-out_infinite] rounded-full bg-[#0494f4]" />
       </div>
     )}
@@ -189,7 +189,7 @@ const Screen: React.FC<{ title: string; detail?: string; onRetry?: () => void }>
     {onRetry && (
       <button
         onClick={onRetry}
-        className="mt-2 rounded-full bg-[#0494f4] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0382d6]"
+        className="mt-2 rounded-lg bg-[#0494f4] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0382d6]"
       >
         Try again
       </button>

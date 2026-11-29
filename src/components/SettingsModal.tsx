@@ -67,11 +67,11 @@ export const SettingsModal: React.FC = () => {
         {/* Header */}
         <div className="px-5 py-4 border-b border-neutral-200 dark:border-[#333333] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#0494f4]/15 flex items-center justify-center text-[#0494f4]">
-              <Settings className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-[#333333] flex items-center justify-center text-neutral-600 dark:text-neutral-300">
+              <Settings className="w-4 h-4" strokeWidth={1.75} />
             </div>
             <div>
-              <h3 className="text-base font-bold text-neutral-900 dark:text-white">Bansify Mail Settings</h3>
+              <h3 className="text-base font-semibold text-neutral-900 dark:text-white">Bansify Mail Settings</h3>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 Storage, retention, appearance and shortcuts
               </p>
@@ -80,10 +80,10 @@ export const SettingsModal: React.FC = () => {
 
           <button
             onClick={() => setIsSettingsModalOpen(false)}
-            className="p-1.5 rounded-full hover:bg-neutral-100 dark:hover:bg-[#2e2e2e] text-neutral-500"
+            className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-[#2e2e2e] text-neutral-500"
             aria-label="Close settings"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
@@ -91,16 +91,16 @@ export const SettingsModal: React.FC = () => {
         <div className="p-5 overflow-y-auto space-y-6">
           {/* Mailbox storage + retention */}
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
-              <HardDrive className="w-3.5 h-3.5 text-[#0494f4]" />
-              Mailbox Storage &amp; Email Retention
+            <h4 className="text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-2 flex items-center gap-1.5">
+              <HardDrive className="w-4 h-4 text-neutral-500 dark:text-neutral-400" strokeWidth={1.75} />
+              Mailbox storage &amp; email retention
             </h4>
 
-            <div className="rounded-xl border border-neutral-200 dark:border-[#383838] p-3.5 space-y-3">
+            <div className="rounded-xl border border-neutral-200 dark:border-[#383838] p-4 space-y-3">
               {settingsError && (
                 <div className="flex items-start justify-between gap-3 text-xs text-red-600 dark:text-red-400">
                   <span>{settingsError}</span>
-                  <button onClick={refreshSettings} className="font-semibold underline shrink-0">
+                  <button onClick={refreshSettings} className="font-medium underline shrink-0">
                     Retry
                   </button>
                 </div>
@@ -108,14 +108,14 @@ export const SettingsModal: React.FC = () => {
 
               {/* Live usage bar */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-600 dark:text-neutral-300">
+                <div className="flex items-center justify-between text-xs font-medium text-neutral-600 dark:text-neutral-300 tabular-nums">
                   <span>
                     Used {formatBytes(used)} of {formatBytes(quota)}
                     {mailboxSettings
                       ? ` · ${mailboxSettings.totalMessages} email${mailboxSettings.totalMessages === 1 ? '' : 's'} · ${mailboxSettings.starredMessages} starred`
                       : ''}
                   </span>
-                  <span className="text-[#0494f4]">{percent}%</span>
+                  <span className="text-[#0494f4] tabular-nums">{percent}%</span>
                 </div>
                 <div
                   className="h-2 w-full rounded-full bg-neutral-200 dark:bg-[#383838] overflow-hidden"
@@ -126,7 +126,7 @@ export const SettingsModal: React.FC = () => {
                   aria-label="Mailbox storage used"
                 >
                   <div
-                    className="h-full rounded-full bg-[#0494f4] transition-all duration-300"
+                    className="h-full rounded-full bg-[#0494f4]"
                     style={{ width: `${percent}%`, minWidth: used > 0 ? '4px' : '0' }}
                   />
                 </div>
@@ -156,13 +156,13 @@ export const SettingsModal: React.FC = () => {
                           selected ? 'border-[#0494f4] bg-[#0494f4]' : 'border-neutral-300 dark:border-[#555]'
                         }`}
                       >
-                        {selected && <Check className="w-3 h-3 text-white" />}
+                        {selected && <Check className="w-3 h-3 text-white" strokeWidth={1.75} />}
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-xs font-bold text-neutral-900 dark:text-white">
+                        <span className="block text-xs font-semibold text-neutral-900 dark:text-white">
                           {choice.title}
                         </span>
-                        <span className="block text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
+                        <span className="block text-xs text-neutral-500 dark:text-neutral-400 leading-snug">
                           {choice.description}
                         </span>
                       </span>
@@ -172,16 +172,16 @@ export const SettingsModal: React.FC = () => {
               </div>
 
               {isLoadingSettings && !mailboxSettings && (
-                <p className="text-[11px] text-neutral-400">Loading your mailbox usage…</p>
+                <p className="text-xs text-neutral-400">Loading your mailbox usage…</p>
               )}
 
               {/* Reassurance badge */}
-              <div className="flex items-start gap-1.5 rounded-lg bg-[#0494f4]/10 dark:bg-[#0494f4]/10 px-2.5 py-2 text-[11px] text-neutral-700 dark:text-neutral-300">
-                <Star className="w-3.5 h-3.5 text-[#0494f4] shrink-0 mt-px" />
+              <div className="flex items-start gap-2 rounded-lg bg-neutral-100 dark:bg-[#333333]/60 px-3 py-2 text-xs text-neutral-700 dark:text-neutral-300">
+                <Star className="w-4 h-4 text-neutral-500 dark:text-neutral-400 shrink-0 mt-px" strokeWidth={1.75} />
                 <span>
-                  <b>Starred emails &amp; Drafts are never auto-deleted.</b>{' '}
-                  <span className="inline-flex items-center gap-0.5">
-                    <Trash2 className="w-3 h-3" /> Trash empties after 30 days.
+                  <span className="font-medium">Starred emails &amp; Drafts are never auto-deleted.</span>{' '}
+                  <span className="inline-flex items-center gap-1">
+                    <Trash2 className="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400" strokeWidth={1.75} /> Trash empties after 30 days.
                   </span>
                 </span>
               </div>
@@ -189,20 +189,24 @@ export const SettingsModal: React.FC = () => {
           </div>
 
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2">Theme</h4>
+            <h4 className="text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-2">Theme</h4>
             <button
               onClick={toggleTheme}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-neutral-200 dark:border-[#383838] hover:bg-neutral-50 dark:hover:bg-[#282828] text-xs font-semibold text-neutral-800 dark:text-neutral-200"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg border border-neutral-200 dark:border-[#383838] hover:bg-neutral-50 dark:hover:bg-[#282828] text-xs font-medium text-neutral-800 dark:text-neutral-200 transition-colors"
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-[#0494f4]" /> : <Moon className="w-4 h-4 text-[#0494f4]" />}
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-neutral-500 dark:text-neutral-400" strokeWidth={1.75} />
+              ) : (
+                <Moon className="w-4 h-4 text-neutral-500 dark:text-neutral-400" strokeWidth={1.75} />
+              )}
               {theme === 'dark' ? 'Switch to Light (#ffffff)' : 'Switch to Dark (#212121)'}
             </button>
           </div>
 
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2">Account</h4>
+            <h4 className="text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-2">Account</h4>
             <p className="text-xs text-neutral-600 dark:text-neutral-300">
-              Signed in as <span className="font-semibold">{currentUser.email}</span>.{' '}
+              Signed in as <span className="font-medium">{currentUser.email}</span>.{' '}
               <a href={accountUrl} target="_blank" rel="noreferrer" className="text-[#0494f4] hover:underline">
                 Manage your Bansify Account
               </a>
@@ -210,9 +214,9 @@ export const SettingsModal: React.FC = () => {
           </div>
 
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
-              <Keyboard className="w-3.5 h-3.5 text-[#0494f4]" />
-              Keyboard Shortcuts
+            <h4 className="text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-2 flex items-center gap-1.5">
+              <Keyboard className="w-4 h-4 text-neutral-500 dark:text-neutral-400" strokeWidth={1.75} />
+              Keyboard shortcuts
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               {SHORTCUTS.map((s) => (
@@ -221,7 +225,7 @@ export const SettingsModal: React.FC = () => {
                   className="flex items-center justify-between p-2 rounded-lg bg-neutral-50 dark:bg-[#282828] gap-2"
                 >
                   <span>{s.label}</span>
-                  <kbd className="px-2 py-0.5 rounded bg-neutral-200 dark:bg-[#383838] font-mono font-bold text-[#0494f4]">
+                  <kbd className="px-2 py-0.5 rounded bg-neutral-200 dark:bg-[#383838] font-mono font-medium text-neutral-700 dark:text-neutral-200">
                     {s.keys}
                   </kbd>
                 </div>
@@ -234,7 +238,7 @@ export const SettingsModal: React.FC = () => {
         <div className="px-5 py-3 border-t border-neutral-200 dark:border-[#333333] flex items-center justify-end bg-neutral-50/60 dark:bg-[#262626]">
           <button
             onClick={() => setIsSettingsModalOpen(false)}
-            className="px-5 py-2 text-xs font-bold rounded-xl bg-[#0494f4] hover:bg-[#0382d6] text-white transition-colors"
+            className="px-5 py-2 text-xs font-medium rounded-lg bg-[#0494f4] hover:bg-[#0382d6] text-white transition-colors"
           >
             Done
           </button>

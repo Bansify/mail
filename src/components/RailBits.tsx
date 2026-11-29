@@ -20,7 +20,7 @@ export const DockTile: React.FC<{ item: RailItem; active?: boolean }> = ({ item,
   const Icon = item.icon;
   return (
     <span
-      className={`w-[34px] h-[34px] rounded-[10px] bg-[#0494f4] overflow-hidden flex items-center justify-center ring-1 ring-black/5 dark:ring-white/10 transition group-hover:brightness-110 ${
+      className={`w-8 h-8 rounded-lg bg-[#0494f4] overflow-hidden flex items-center justify-center ring-1 ring-black/5 dark:ring-white/10 transition-[filter] group-hover:brightness-110 ${
         active ? 'outline outline-2 outline-offset-2 outline-[#0494f4]/60' : ''
       }`}
     >

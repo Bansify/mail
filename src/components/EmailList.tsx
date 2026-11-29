@@ -106,45 +106,45 @@ export const EmailList: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={clearSelection}
-              className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200"
+              className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200"
               aria-label="Clear selection"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" strokeWidth={1.75} />
             </button>
-            <span className="text-sm font-bold text-[#0494f4] tabular-nums">{selectedIds.length} selected</span>
+            <span className="text-sm font-semibold text-[#0494f4] tabular-nums">{selectedIds.length} selected</span>
           </div>
           <div className="flex items-center gap-1">
             <button
               onClick={() => markAsRead(selectedIds, true)}
-              className="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200"
+              className="p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200"
               title="Mark as read"
               aria-label="Mark as read"
             >
-              <MailOpen className="w-4 h-4" />
+              <MailOpen className="w-4 h-4" strokeWidth={1.75} />
             </button>
             <button
               onClick={() => markAsRead(selectedIds, false)}
-              className="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200"
+              className="p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200"
               title="Mark as unread"
               aria-label="Mark as unread"
             >
-              <Mail className="w-4 h-4" />
+              <Mail className="w-4 h-4" strokeWidth={1.75} />
             </button>
             <button
               onClick={() => archiveEmails(selectedIds)}
-              className="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200"
+              className="p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200"
               title="Archive"
               aria-label="Archive"
             >
-              <Archive className="w-4 h-4" />
+              <Archive className="w-4 h-4" strokeWidth={1.75} />
             </button>
             <button
               onClick={() => deleteEmails(selectedIds)}
-              className="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200"
+              className="p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200"
               title={trashLabel}
               aria-label={trashLabel}
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4" strokeWidth={1.75} />
             </button>
           </div>
         </div>
@@ -234,17 +234,17 @@ export const EmailList: React.FC = () => {
       <div className="flex-1 overflow-y-auto overscroll-contain no-scrollbar divide-y divide-neutral-100 dark:divide-[#2e2e2e]">
         {/* Thin bar while a cached list revalidates: no layout jump, no spinner. */}
         <div
-          className={`h-0.5 shrink-0 ${isRefreshing ? 'bg-[#0494f4]/70 animate-pulse' : 'bg-transparent'}`}
+          className={`h-0.5 shrink-0 transition-colors ${isRefreshing ? 'bg-[#0494f4]/70' : 'bg-transparent'}`}
           aria-hidden="true"
         />
         {emailsError ? (
           <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
-            <AlertTriangle className="w-8 h-8 text-amber-500 mb-3" />
+            <AlertTriangle className="w-8 h-8 text-amber-500 mb-3" strokeWidth={1.75} />
             <h3 className="text-base font-semibold text-neutral-800 dark:text-neutral-200 mb-1">Couldn't load {currentFolder}</h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-sm mb-4">{emailsError}</p>
             <button
               onClick={refreshEmails}
-              className="px-4 py-2 rounded-full bg-[#0494f4] hover:bg-[#0382d6] text-white text-xs font-semibold"
+              className="px-4 py-2 rounded-lg bg-[#0494f4] hover:bg-[#0382d6] text-white text-xs font-medium transition-colors"
             >
               Try again
             </button>
@@ -269,7 +269,7 @@ export const EmailList: React.FC = () => {
         ) : filteredEmails.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
             <div className="w-16 h-16 rounded-2xl bg-neutral-100 dark:bg-[#2a2a2a] flex items-center justify-center text-neutral-400 mb-4">
-              <Inbox className="w-8 h-8 text-[#0494f4]/60" />
+              <Inbox className="w-8 h-8 text-neutral-400 dark:text-neutral-500" strokeWidth={1.5} />
             </div>
             <h3 className="text-base font-semibold text-neutral-800 dark:text-neutral-200 mb-1">
               Nothing in {FOLDER_TITLES[currentFolder] ?? currentFolder} yet
@@ -317,7 +317,7 @@ export const EmailList: React.FC = () => {
                       e.stopPropagation();
                       toggleSelectId(email.id);
                     }}
-                    className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
+                    className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold ${
                       isSelected
                         ? 'bg-[#0494f4] text-white'
                         : 'bg-neutral-200 dark:bg-[#383838] text-neutral-700 dark:text-neutral-200'
@@ -384,7 +384,7 @@ export const EmailList: React.FC = () => {
                 <button
                   onClick={loadMore}
                   disabled={isLoadingEmails}
-                  className="px-4 py-2 rounded-full border border-neutral-200 dark:border-[#383838] text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-[#282828] disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg border border-neutral-200 dark:border-[#383838] text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-[#282828] transition-colors disabled:opacity-50"
                 >
                   {isLoadingEmails ? 'Loading…' : 'Load more'}
                 </button>

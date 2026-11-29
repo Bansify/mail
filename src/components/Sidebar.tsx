@@ -37,22 +37,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed }) => {
 
   return (
     <aside
-      className={`hidden h-full shrink-0 flex-col border-r border-neutral-200 bg-white transition-all duration-200 select-none md:flex dark:border-[#333333] dark:bg-[#212121] ${
-        isCollapsed ? 'w-[4.5rem] px-2' : 'w-64 px-3'
+      className={`hidden h-full shrink-0 flex-col border-r border-neutral-200 bg-white transition-colors duration-200 select-none md:flex dark:border-[#333333] dark:bg-[#212121] ${
+        isCollapsed ? 'w-16 px-2' : 'w-64 px-3'
       }`}
     >
       {/* Compose Button */}
       <div className="py-4">
         <button
           onClick={() => openCompose()}
-          className={`flex items-center gap-3 bg-[#0494f4] hover:bg-[#0382d6] text-white shadow-md shadow-[#0494f4]/20 transition-all font-semibold rounded-2xl ${
+          className={`flex items-center gap-3 bg-[#0494f4] hover:bg-[#0382d6] text-white transition-colors font-semibold rounded-xl ${
             isCollapsed
               ? 'w-12 h-12 justify-center mx-auto'
-              : 'w-full py-3.5 px-5 text-sm tracking-wide'
+              : 'w-full py-3.5 px-5 text-sm'
           }`}
           title="Compose new message"
         >
-          <PenTool className="w-5 h-5 shrink-0" />
+          <PenTool className="w-5 h-5 shrink-0" strokeWidth={1.75} />
           {!isCollapsed && <span>Compose</span>}
         </button>
       </div>
@@ -67,11 +67,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed }) => {
             <button
               key={item.folder}
               onClick={() => setCurrentFolder(item.folder)}
-              className={`w-full flex items-center rounded-full transition-colors ${
+              className={`w-full flex items-center rounded-xl transition-colors ${
                 isCollapsed ? 'h-11 justify-center' : 'h-10 px-4'
               } ${
                 isActive
-                  ? 'bg-[#0494f4]/15 text-[#0494f4] font-bold dark:bg-[#0494f4]/20'
+                  ? 'bg-[#0494f4]/15 text-[#0494f4] font-semibold dark:bg-[#0494f4]/20'
                   : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-[#2a2a2a]'
               }`}
               title={isCollapsed ? item.label : undefined}
@@ -81,11 +81,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed }) => {
                   className={`w-4 h-4 shrink-0 ${
                     isActive ? 'text-[#0494f4]' : 'text-neutral-500 dark:text-neutral-400'
                   }`}
+                  strokeWidth={1.75}
                 />
                 {!isCollapsed && <span className="text-sm truncate font-medium">{item.label}</span>}
                 {item.folder === 'inbox' && unreadInboxCount > 0 && (
                   <span
-                    className={`ml-auto rounded-full bg-[#0494f4] px-1.5 text-[10px] font-bold leading-4 text-white ${
+                    className={`ml-auto rounded-full bg-[#0494f4] px-1.5 text-xs font-medium tabular-nums leading-4 text-white ${
                       isCollapsed ? 'absolute right-1 top-1' : ''
                     }`}
                   >

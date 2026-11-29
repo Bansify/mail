@@ -186,11 +186,11 @@ export const EmailDetail: React.FC = () => {
                   key={`${att.name}-${i}`}
                   className="flex items-center gap-2 px-3 py-2 rounded-xl border border-neutral-200 dark:border-[#383838] bg-neutral-50 dark:bg-[#282828] text-xs"
                 >
-                  <Paperclip className="w-3.5 h-3.5 text-[#0494f4]" />
+                  <Paperclip className="w-4 h-4 text-neutral-500 dark:text-neutral-400" strokeWidth={1.75} />
                   <span className="font-medium text-neutral-800 dark:text-neutral-200 truncate max-w-[200px]">
                     {att.name}
                   </span>
-                  <span className="text-[10px] text-neutral-400 font-mono">{att.size}</span>
+                  <span className="text-xs text-neutral-400 font-mono tabular-nums">{att.size}</span>
                 </div>
               ))}
             </div>

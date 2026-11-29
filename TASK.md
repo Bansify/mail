@@ -2,6 +2,18 @@
 
 Updated every session. Newest first.
 
+## 2026-11-29 — Unslop UI polish pass (`polish/unslop-ui`)
+
+- Applied a Polish-mode pass across `src/App.tsx`, `src/components/NavPanel.tsx`,
+  `src/components/MailShell.tsx`, `src/components/RailBits.tsx`, `src/components/EmailList.tsx`,
+  `src/components/EmailDetail.tsx`, `src/components/SettingsModal.tsx`, `src/components/Sidebar.tsx`,
+  `src/components/ComposeModal.tsx`, and `src/components/PWAInstallButton.tsx`.
+- Removed colored button/active-row shadows, `font-black` wordmark weight, uppercase tracked section
+  labels in Settings, `transition-all`, `animate-pulse` on the list revalidation bar, and off-scale
+  pixel sizes (`34px`, `260px`, `4.5rem`, `3px`, `2px`).
+- Standardized icon stroke (`1.75`) and muted neutral colors on secondary icons, `tabular-nums` on
+  counts/quotas, and `rounded-lg`/`rounded-xl` control radii.
+
 ## 2026-10-23 — Phone chrome, Archive, and the switching contract re-proved
 
 **Owner report:** "the bottom tab bar with 5 tabs should not exist — delete it at code level; check

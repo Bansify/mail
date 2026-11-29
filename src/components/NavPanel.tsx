@@ -95,9 +95,9 @@ export const NavPanel: React.FC<NavPanelProps> = ({
       >
         <span
           aria-hidden
-          className={`absolute inset-x-0 top-[2px] bottom-[2px] rounded-xl transition-colors ${
+          className={`absolute inset-x-0 inset-y-0.5 rounded-xl transition-colors ${
             active
-              ? 'bg-[#0494f4] shadow-sm shadow-[#0494f4]/25'
+              ? 'bg-[#0494f4]'
               : 'bg-zinc-100/80 group-hover:bg-zinc-200/80 dark:bg-[#303030] dark:group-hover:bg-[#3a3a3a]'
           }`}
         />
@@ -111,7 +111,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
             </span>
             {badge && (
               <span
-                className={`relative ml-auto mr-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                className={`relative ml-auto mr-1 text-xs font-medium tabular-nums px-1.5 py-0.5 rounded-full ${
                   active ? 'bg-white/25 text-white' : 'bg-white text-zinc-600 dark:bg-[#212121] dark:text-zinc-300'
                 }`}
               >
@@ -127,7 +127,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
   return (
     <div
       className={`flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#2a2a2a] ${
-        isOpen ? 'w-[260px]' : 'w-16'
+        isOpen ? 'w-64' : 'w-16'
       }`}
     >
       <div className={`flex items-center h-16 shrink-0 ${isOpen ? 'gap-2.5 px-3' : 'justify-center px-0'}`}>
@@ -138,11 +138,11 @@ export const NavPanel: React.FC<NavPanelProps> = ({
               onClick={onToggleRail}
               title="Collapse panel"
               aria-label="Collapse panel"
-              className="rounded-[10px] cursor-pointer shrink-0"
+              className="rounded-lg cursor-pointer shrink-0"
             >
               <BrandTile />
             </button>
-            <span className="min-w-0 text-[16px] font-black tracking-tight leading-none truncate">
+            <span className="min-w-0 text-base font-semibold leading-none truncate">
               <span className="text-[#0494f4]">Bansify</span>{' '}
               <span className="text-zinc-900 dark:text-zinc-100">Mail</span>
             </span>
@@ -166,7 +166,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
             onClick={onToggleRail}
             title="Expand panel"
             aria-label="Expand panel"
-            className="rounded-[10px] cursor-pointer"
+            className="rounded-lg cursor-pointer"
           >
             <BrandTile />
           </button>
@@ -178,7 +178,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
           type="button"
           onClick={() => openCompose()}
           title="Compose"
-          className={`flex items-center justify-center gap-2 rounded-xl bg-[#0494f4] hover:bg-[#0382d6] text-white font-semibold transition ${
+          className={`flex items-center justify-center gap-2 rounded-xl bg-[#0494f4] hover:bg-[#0382d6] text-white font-semibold transition-colors ${
             isOpen ? 'w-full h-10 text-[13px]' : 'w-10 h-10'
           }`}
         >
@@ -248,7 +248,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
               </button>
             )}
             {sessionMetaStatus === 'ready' && sendRemainingToday !== null && dailySendLimit !== null && (
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                 {sendRemainingToday} of {dailySendLimit} sends left today
               </p>
             )}

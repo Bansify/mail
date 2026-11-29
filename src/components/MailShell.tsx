@@ -167,7 +167,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
                     title={`${social.label} · ${social.handle}`}
                     aria-label={`${social.label} ${social.handle}`}
                     style={{ backgroundColor: social.color }}
-                    className="group w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0 ring-1 ring-black/10 dark:ring-white/15 transition group-hover:brightness-110"
+                    className="group w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ring-1 ring-black/10 dark:ring-white/15 transition-[filter] group-hover:brightness-110"
                   >
                     <Icon className="w-4 h-4 text-white" strokeWidth={1.75} />
                   </a>

@@ -99,7 +99,7 @@ export const ComposeModal: React.FC = () => {
 
   return (
     <div
-      className={`fixed z-50 transition-all duration-200 shadow-2xl border border-neutral-300 dark:border-[#383838] bg-white dark:bg-[#212121] flex flex-col ${
+      className={`fixed z-50 transition-[transform,opacity] duration-200 shadow-2xl border border-neutral-300 dark:border-[#383838] bg-white dark:bg-[#212121] flex flex-col ${
         /* Mobile: ALWAYS 100% full screen */
         'inset-0 sm:inset-auto'
       } ${
@@ -332,14 +332,14 @@ export const ComposeModal: React.FC = () => {
           {/* Desktop Bottom Toolbar */}
           <div className="hidden sm:flex px-4 py-2.5 border-t border-neutral-200 dark:border-[#333333] items-center justify-between bg-neutral-50/60 dark:bg-[#262626]">
             <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-xl overflow-hidden shadow-sm shadow-[#0494f4]/20">
+              <div className="inline-flex rounded-lg overflow-hidden">
                 <button
                   type="button"
                   onClick={() => handleSend()}
                   disabled={isSending}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-[#0494f4] hover:bg-[#0382d6] text-white text-xs font-bold transition-colors disabled:opacity-50"
+                  className="flex items-center gap-2 px-5 py-2.5 bg-[#0494f4] hover:bg-[#0382d6] text-white text-xs font-semibold transition-colors disabled:opacity-50"
                 >
-                  <Send className="w-3.5 h-3.5" />
+                  <Send className="w-4 h-4" strokeWidth={1.75} />
                   <span>Send</span>
                 </button>
               </div>
