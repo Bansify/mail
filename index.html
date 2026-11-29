@@ -99,7 +99,36 @@
     </script>
   </head>
   <body class="overflow-hidden antialiased bg-white dark:bg-[#212121]">
-    <div id="root"></div>
+    <!--
+      Crawlable fallback. React replaces this on mount, but a crawler that does not run
+      the app still sees the product name, one description and the four destinations —
+      which is what lets a search result show the site's own name and its shortcuts.
+    -->
+    <div id="root">
+      <div
+        style="
+          font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+          max-width: 40rem;
+          margin: 4rem auto;
+          padding: 0 1.25rem;
+          line-height: 1.6;
+        "
+      >
+        <h1 style="font-size: 1.5rem; margin: 0 0 0.5rem">Bansify Mail</h1>
+        <p style="margin: 0 0 1rem; color: #5f6368">
+          The inbox for your @bansify.com address. Fast webmail on desktop and mobile, signed
+          in with your Bansify Account.
+        </p>
+        <nav aria-label="Bansify Mail">
+          <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem">
+            <li><a href="https://accounts.bansify.com/login">Sign in with Bansify Accounts</a></li>
+            <li><a href="/#inbox">Inbox</a></li>
+            <li><a href="/?compose=1#inbox">Compose a message</a></li>
+            <li><a href="https://bansify.com">Bansify — the rest of the ecosystem</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
