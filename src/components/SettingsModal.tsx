@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Settings, Sun, Moon, Keyboard, HardDrive, Star, Trash2, Check } from 'lucide-react';
+import { Settings, Sun, Moon, Keyboard, HardDrive, Star, Trash2, Check } from 'lucide-react';
 import { useMail } from '../context/MailContext';
 import type { RetentionLimit } from '../services/mailApi';
 
@@ -43,7 +43,6 @@ function formatBytes(bytes: number): string {
 export const SettingsModal: React.FC = () => {
   const {
     isSettingsModalOpen,
-    setIsSettingsModalOpen,
     theme,
     toggleTheme,
     currentUser,
@@ -62,7 +61,7 @@ export const SettingsModal: React.FC = () => {
   const percent = quota > 0 ? Math.min(100, Math.round((used / quota) * 100)) : 0;
 
   return (
-    <div className="flex h-full w-full flex-col bg-white dark:bg-[#2a2a2a]">
+    <div className="flex h-full w-full flex-col bg-white dark:bg-[#212121]">
       <div className="relative flex h-full w-full flex-col overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-neutral-200 dark:border-[#333333] flex items-center justify-between">
@@ -77,14 +76,6 @@ export const SettingsModal: React.FC = () => {
               </p>
             </div>
           </div>
-
-          <button
-            onClick={() => setIsSettingsModalOpen(false)}
-            className="p-1.5 rounded-full hover:bg-neutral-100 dark:hover:bg-[#2e2e2e] text-neutral-500"
-            aria-label="Close settings"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Body */}
@@ -228,16 +219,6 @@ export const SettingsModal: React.FC = () => {
               ))}
             </div>
           </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-3 border-t border-neutral-200 dark:border-[#333333] flex items-center justify-end bg-neutral-50/60 dark:bg-[#262626]">
-          <button
-            onClick={() => setIsSettingsModalOpen(false)}
-            className="px-5 py-2 text-xs font-bold rounded-xl bg-[#0494f4] hover:bg-[#0382d6] text-white transition-colors"
-          >
-            Done
-          </button>
         </div>
       </div>
     </div>

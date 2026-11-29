@@ -19,15 +19,9 @@ export interface AccountAvatarButtonProps {
 }
 
 export const AccountAvatarButton: React.FC<AccountAvatarButtonProps> = ({ variant, compact = false, onOpen }) => {
-  const { currentUser, accounts, activeAccountId } = useMail();
+  const { currentUser, accounts } = useMail();
 
-  const others = accounts.filter((account) => account.id !== activeAccountId);
   const size = compact ? 'h-9 w-9' : variant === 'mobile' ? 'h-8 w-8' : 'h-10 w-10';
-  const bubbleSize = compact
-    ? 'h-6 w-6 text-[9px] -mr-1.5'
-    : variant === 'mobile'
-      ? 'h-8 w-8 text-[10px] -mr-2.5'
-      : 'h-10 w-10 text-[11px] -mr-3';
   const label =
     accounts.length > 1 ? `Accounts (${accounts.length})` : variant === 'mobile' ? 'Account details' : 'User profile';
 
@@ -42,13 +36,6 @@ export const AccountAvatarButton: React.FC<AccountAvatarButtonProps> = ({ varian
       aria-haspopup="dialog"
       title={accounts.length > 1 ? 'Switch account (Shift+A)' : 'Account'}
     >
-      {others.length > 0 && (
-        <span
-          className={`${bubbleSize} flex items-center justify-center rounded-full border-2 border-white bg-neutral-400 font-bold text-white dark:border-[#212121] dark:bg-neutral-600`}
-        >
-          +{accounts.length - 1}
-        </span>
-      )}
       <span className={`${size} flex items-center justify-center overflow-hidden rounded-full bg-[#0494f4] font-bold tracking-tight text-white`}>
         {currentUser.avatarUrl ? (
           <img

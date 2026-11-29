@@ -31,6 +31,7 @@
     // These run against worker code (Workers types), so the Worker tsconfig
     // checks the code they import instead of this DOM program.
     "tests/local-d1.test.ts",
-    "tools/dev-server.mjs"
+    "tools/dev-server.mjs",
+    "tools/demo-seed.mjs"
   ]
 }
