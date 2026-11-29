@@ -92,8 +92,8 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
   );
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col gap-3 bg-[#f5f6f7] p-3 lg:gap-0 lg:p-0 dark:bg-[#212121]">
-      <div className="flex flex-1 min-h-0 gap-3 lg:gap-0">
+    <div className="flex h-[100dvh] w-full flex-col gap-3 bg-[#f5f6f7] p-3 dark:bg-[#212121]">
+      <div className="flex flex-1 min-h-0 gap-3">
         <div className="hidden md:block shrink-0">{panel('desktop')}</div>
 
         {mobileNav && (
@@ -176,7 +176,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
             </div>
           </div>
 
-          <main className="flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white lg:rounded-none lg:border-0 lg:bg-transparent dark:border-[#333333] dark:bg-[#2a2a2a] dark:lg:bg-transparent">
+          <main className="flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#2a2a2a]">
             {children}
           </main>
         </div>
@@ -186,7 +186,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
           return (
             <section
               key={item.id}
-              className={`hidden lg:flex shrink-0 flex-col overflow-hidden ${
+              className={`hidden lg:flex shrink-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#2a2a2a] ${
                 isCollapsed ? 'w-14' : 'w-[38%] max-w-[560px]'
               }`}
               aria-label={item.label}
