@@ -26,6 +26,7 @@ import worker from '../worker/src/index.ts';
 import { Db } from '../worker/src/db.ts';
 import { insertMessage } from '../worker/src/mail.ts';
 import { getSettings } from '../worker/src/retention.ts';
+import { seedDemoExtras } from './demo-seed.mjs';
 
 const PORT = Number(process.env.PREVIEW_API_PORT || 8787);
 const USERNAME = (process.env.DEV_AUTH_USERNAME || 'pawan').toLowerCase();
@@ -277,6 +278,8 @@ async function seedMailbox(mailDb, username) {
     providerId: 'local_seed',
     receivedAt: new Date(now - 2 * day).toISOString(),
   });
+
+  await seedDemoExtras(mailDb, username, env.APP_DOMAIN);
 }
 
 /**
@@ -355,13 +358,20 @@ const server = http.createServer(async (req, res) => {
 
     // A request that carries any cookie is decided by the local Accounts stub
     // above (so the signed-out branches are testable). The plain browser preview
-    // has no Accounts cookie, so give it the stub session instead of the dev
-    // bypass: that way the account switcher is visible locally, and the request
-    // still goes through the real cookie path the production browser uses.
-    const worksWithCookies = Boolean(req.headers.cookie);
-    // Both cookie prefixes are set, so the local stub exercises the dual
-    // `gothwad_*` / `bansify_*` support instead of only the legacy name.
-    if (!worksWithCookies) headers.set('cookie', 'gothwad_at=good; bansify_at=good');
+    // has no Accounts cookie (or only host/session cookies from the preview proxy),
+    // so give it the stub session instead of the dev bypass: that way the account
+    // switcher is visible locally, and the request still goes through the real
+    // cookie path the production browser uses.
+    const rawHost = String(req.headers.host || '');
+    const isDirectApiCall =
+      rawHost === `127.0.0.1:${PORT}` || rawHost === `localhost:${PORT}`;
+    const existingCookie = req.headers.cookie || '';
+    const hasAuthCookie = /(?:gothwad|bansify)_at=/.test(existingCookie);
+    if (!existingCookie) {
+      headers.set('cookie', 'gothwad_at=good; bansify_at=good');
+    } else if (!isDirectApiCall && !hasAuthCookie) {
+      headers.set('cookie', `${existingCookie}; gothwad_at=good; bansify_at=good`);
+    }
 
     // Local test hook: forget the simulated sign-outs so each UI test starts
     // with alice and bob signed in. Never part of the Worker's API surface.
@@ -379,10 +389,18 @@ const server = http.createServer(async (req, res) => {
       body: body && body.length > 0 ? body : undefined,
     });
 
+    // When proxied from a remote HTTPS preview host, point AUTH_SIGNIN_URL at
+    // that same origin so the shared account widget loads through `/widget/*`.
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const previewOrigin =
+      !isDirectApiCall && rawHost
+        ? `${forwardedProto || (rawHost.startsWith('localhost') || rawHost.startsWith('127.0.0.1') ? 'http' : 'https')}://${rawHost}`
+        : env.AUTH_SIGNIN_URL;
+
     // Every preview request now has a cookie (injected above when the browser
     // had none), so the dev bypass must stay off: otherwise /api/session says
     // one user while /api/mail/accounts says another.
-    const requestEnv = { ...env, DEV_AUTH_USERNAME: undefined };
+    const requestEnv = { ...env, AUTH_SIGNIN_URL: previewOrigin, DEV_AUTH_USERNAME: undefined };
 
     const response = await worker.fetch(request, requestEnv);
     res.statusCode = response.status;

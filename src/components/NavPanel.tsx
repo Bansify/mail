@@ -72,20 +72,33 @@ export const NavPanel: React.FC<NavPanelProps> = ({
   sendRemainingToday,
   dailySendLimit,
 }) => {
-  const { currentFolder, setCurrentFolder, openCompose, currentUser, unreadInboxCount, accounts } = useMail();
+  const {
+    currentFolder,
+    setCurrentFolder,
+    openCompose,
+    currentUser,
+    unreadInboxCount,
+    accounts,
+    isSettingsModalOpen,
+    setIsSettingsModalOpen,
+  } = useMail();
   const isOpen = variant === 'drawer' ? true : open;
   const initial = (currentUser.name || currentUser.username || 'B').slice(0, 1).toUpperCase();
   const accountLabel = accounts.length > 1 ? `Accounts (${accounts.length})` : 'Account details';
 
   const folderRow = (folder: (typeof FOLDERS)[number]) => {
     const Icon = folder.icon;
-    const active = currentFolder === folder.id;
+    const active = !isSettingsModalOpen && currentFolder === folder.id;
     const badge = folder.id === 'inbox' && unreadInboxCount > 0 ? unreadInboxCount : null;
     return (
       <button
         key={folder.id}
         type="button"
-        onClick={() => setCurrentFolder(folder.id)}
+        onClick={() => {
+          setIsSettingsModalOpen(false);
+          setCurrentFolder(folder.id);
+          if (variant === 'drawer') onCloseDrawer();
+        }}
         title={folder.label}
         aria-label={folder.label}
         aria-current={active ? 'page' : undefined}
@@ -98,7 +111,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
           className={`absolute inset-x-0 top-[2px] bottom-[2px] rounded-xl transition-colors ${
             active
               ? 'bg-[#0494f4] shadow-sm shadow-[#0494f4]/25'
-              : 'bg-zinc-100/80 group-hover:bg-zinc-200/80 dark:bg-[#303030] dark:group-hover:bg-[#3a3a3a]'
+              : 'bg-transparent group-hover:bg-zinc-100 dark:bg-transparent dark:group-hover:bg-[#2a2a2a]'
           }`}
         />
         <span className="relative w-10 h-10 flex items-center justify-center shrink-0">
@@ -126,11 +139,11 @@ export const NavPanel: React.FC<NavPanelProps> = ({
 
   return (
     <div
-      className={`flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#2a2a2a] ${
+      className={`flex h-full flex-col overflow-hidden border-r border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#212121] ${
         isOpen ? 'w-[260px]' : 'w-16'
       }`}
     >
-      <div className={`flex items-center h-16 shrink-0 ${isOpen ? 'gap-2.5 px-3' : 'justify-center px-0'}`}>
+      <div className={`flex items-center h-14 shrink-0 border-b border-zinc-200 dark:border-[#333333] ${isOpen ? 'gap-2.5 px-3' : 'justify-center px-0'}`}>
         {isOpen ? (
           <>
             <button
@@ -173,10 +186,13 @@ export const NavPanel: React.FC<NavPanelProps> = ({
         )}
       </div>
 
-      <div className={`pb-2 ${isOpen ? 'px-3' : 'px-0 flex justify-center'}`}>
+      <div className={`pt-3 pb-2 ${isOpen ? 'px-3' : 'px-0 flex justify-center'}`}>
         <button
           type="button"
-          onClick={() => openCompose()}
+          onClick={() => {
+            openCompose();
+            if (variant === 'drawer') onCloseDrawer();
+          }}
           title="Compose"
           className={`flex items-center justify-center gap-2 rounded-xl bg-[#0494f4] hover:bg-[#0382d6] text-white font-semibold transition ${
             isOpen ? 'w-full h-10 text-[13px]' : 'w-10 h-10'
@@ -191,45 +207,40 @@ export const NavPanel: React.FC<NavPanelProps> = ({
         {FOLDERS.map(folderRow)}
         <button
           type="button"
-          onClick={onOpenSettings}
+          onClick={() => {
+            onOpenSettings();
+            if (variant === 'drawer') onCloseDrawer();
+          }}
           title="Settings"
           aria-label="Settings"
-          className={`group relative flex items-center h-10 rounded-xl cursor-pointer text-zinc-900 dark:text-zinc-100 ${
+          aria-current={isSettingsModalOpen ? 'page' : undefined}
+          className={`group relative flex items-center h-10 rounded-xl cursor-pointer ${
             isOpen ? 'w-full' : 'w-10'
-          }`}
+          } ${isSettingsModalOpen ? 'text-white' : 'text-zinc-900 dark:text-zinc-100'}`}
         >
           <span
             aria-hidden
-            className="absolute inset-x-0 top-[2px] bottom-[2px] rounded-xl bg-zinc-100/80 group-hover:bg-zinc-200/80 dark:bg-[#303030] dark:group-hover:bg-[#3a3a3a] transition-colors"
+            className={`absolute inset-x-0 top-[2px] bottom-[2px] rounded-xl transition-colors ${
+              isSettingsModalOpen
+                ? 'bg-[#0494f4] shadow-sm shadow-[#0494f4]/25'
+                : 'bg-transparent group-hover:bg-zinc-100 dark:bg-transparent dark:group-hover:bg-[#2a2a2a]'
+            }`}
           />
           <span className="relative w-10 h-10 flex items-center justify-center shrink-0">
             <Settings className="w-[18px] h-[18px]" strokeWidth={1.75} />
           </span>
-          {isOpen && <span className="relative ml-2 truncate text-[13px] font-medium">Settings</span>}
+          {isOpen && (
+            <span className={`relative ml-2 truncate text-[13px] ${isSettingsModalOpen ? 'font-semibold' : 'font-medium'}`}>
+              Settings
+            </span>
+          )}
         </button>
       </div>
 
       <div className="shrink-0">
-        <div className={`mx-3 h-px bg-zinc-200 dark:bg-[#333333] ${isOpen ? '' : 'mx-2'}`} />
-
-        {!isOpen && (
-          <div className="flex justify-center pt-2">
-            <button
-              type="button"
-              onClick={onToggleRail}
-              title="Expand panel"
-              aria-label="Expand panel"
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:bg-zinc-100 dark:hover:bg-[#333333] cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
-            </button>
-          </div>
-        )}
-
-        {/* Send quota: it arrives after the shell, so it shows a neutral
-            skeleton, then the real number, or a retry for this strip only. */}
+        {/* Send quota: sits cleanly above the footer separator line. */}
         {isOpen && (
-          <div className="px-3 pb-1">
+          <div className="px-3 py-2">
             {sessionMetaStatus === 'loading' && (
               <div aria-hidden="true">
                 <div
@@ -252,6 +263,22 @@ export const NavPanel: React.FC<NavPanelProps> = ({
                 {sendRemainingToday} of {dailySendLimit} sends left today
               </p>
             )}
+          </div>
+        )}
+
+        <div className="h-px bg-zinc-200 dark:bg-[#333333]" />
+
+        {!isOpen && (
+          <div className="flex justify-center pt-2">
+            <button
+              type="button"
+              onClick={onToggleRail}
+              title="Expand panel"
+              aria-label="Expand panel"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:bg-zinc-100 dark:hover:bg-[#333333] cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
+            </button>
           </div>
         )}
 
