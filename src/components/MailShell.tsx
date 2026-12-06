@@ -95,7 +95,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
   return (
     <div className="flex h-[100dvh] w-full flex-col bg-white dark:bg-[#212121]">
       <div className="flex flex-1 min-h-0">
-        <div className="hidden md:block shrink-0">{panel('desktop')}</div>
+        <div className="hidden md:block shrink-0" data-browser-chrome>{panel('desktop')}</div>
 
         {mobileNav && (
           <div className="fixed inset-0 z-50 md:hidden">
@@ -114,7 +114,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
               on the right. Hidden when reading a mail so the message action bar
               sits cleanly at the top of the screen. */}
           {!selectedEmailId && (
-            <div className="flex md:hidden items-center gap-2 h-14 px-2.5 shrink-0 border-b border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#212121]">
+            <div data-browser-chrome className="flex md:hidden items-center gap-2 h-14 px-2.5 shrink-0 border-b border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#212121]">
               <button
                 type="button"
                 onClick={() => setMobileNav(true)}
@@ -145,7 +145,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
           )}
 
           {/* Tablets and up: flat header bar with pill search. */}
-          <div className="hidden md:flex items-center gap-3 h-14 px-4 shrink-0 border-b border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#212121]">
+          <div data-browser-chrome className="hidden md:flex items-center gap-3 h-14 px-4 shrink-0 border-b border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#212121]">
             <div className="flex-1 min-w-0 max-w-xl flex items-center gap-2 h-10 px-4 rounded-full bg-zinc-100/80 dark:bg-[#2a2a2a] focus-within:ring-1 focus-within:ring-[#0494f4]/50">
               <Search className="w-4 h-4 text-zinc-400 shrink-0" strokeWidth={1.75} />
               <input
