@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Sun,
   Moon,
-  Keyboard,
   HardDrive,
   Star,
   Trash2,
@@ -12,23 +11,14 @@ import {
   RefreshCw,
   LogOut,
   Columns,
-  ShieldCheck,
-  Info,
   Cloud,
   ExternalLink,
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
 import type { RetentionLimit } from '../services/mailApi';
-import { groupedRowRadius, ScallopBadge, ScallopWatermark } from './RailBits';
-
-const SHORTCUTS: Array<{ keys: string; label: string; detail: string }> = [
-  { keys: 'c', label: 'Compose new mail', detail: 'Open a blank message composer' },
-  { keys: '#', label: 'Move to Trash', detail: 'Delete selected conversation (or delete forever in Trash)' },
-  { keys: 's', label: 'Star / Unstar', detail: 'Toggle star on the open conversation' },
-  { keys: '/', label: 'Focus search', detail: 'Jump directly to the mail search bar' },
-  { keys: 'Shift + A', label: 'Switch account', detail: 'Open the Bansify account switcher sheet' },
-  { keys: 'Esc', label: 'Close message', detail: 'Return from the open email to the list' },
-];
+import { ScallopBadge, ScallopWatermark } from './RailBits';
+import { SettingsAboutSection } from './SettingsAboutSection';
+import { SettingsShortcutsSection } from './SettingsShortcutsSection';
 
 const RETENTION_CHOICES: Array<{
   value: RetentionLimit;
@@ -460,82 +450,9 @@ export const SettingsModal: React.FC = () => {
             </section>
           )}
 
-          {/* KEYBOARD SHORTCUTS */}
-          {showShortcuts && (
-            <section className="space-y-2.5">
-              <h3 className="px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-light-primary dark:text-dark-primary">
-                Keyboard Shortcuts
-              </h3>
+          <SettingsShortcutsSection visible={showShortcuts} />
 
-              <div className="rounded-[20px] overflow-hidden flex flex-col gap-[2px]">
-                {SHORTCUTS.map((s, idx) => (
-                  <div
-                    key={s.keys}
-                    className={`flex items-center justify-between gap-3.5 p-3.5 bg-light-surface-container dark:bg-dark-surface-container ${groupedRowRadius(
-                      idx,
-                      SHORTCUTS.length
-                    )}`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-9 h-9 rounded-xl bg-card-purple text-on-card-purple flex items-center justify-center shrink-0">
-                        <Keyboard className="w-4 h-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
-                          {s.label}
-                        </p>
-                        <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                          {s.detail}
-                        </p>
-                      </div>
-                    </div>
-                    <kbd className="px-2.5 py-1 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high font-mono text-xs font-bold text-light-primary dark:text-card-mint shrink-0">
-                      {s.keys}
-                    </kbd>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* PRIVACY & ABOUT BANSIFY */}
-          {showAbout && (
-            <section className="space-y-2.5">
-              <h3 className="px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-light-primary dark:text-dark-primary">
-                Privacy &amp; About
-              </h3>
-
-              <div className="rounded-[20px] overflow-hidden flex flex-col gap-[2px]">
-                <div className="flex items-center gap-3.5 p-4 rounded-t-[20px] rounded-b-[4px] bg-light-surface-container dark:bg-dark-surface-container">
-                  <span className="w-10 h-10 rounded-xl bg-card-mint text-on-card-mint flex items-center justify-center shrink-0">
-                    <ShieldCheck className="w-5 h-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
-                      Sandboxed message reader
-                    </p>
-                    <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      HTML emails open in an isolated CSP frame with scripts disabled and no service-worker caching.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3.5 p-4 rounded-t-[4px] rounded-b-[20px] bg-light-surface-container dark:bg-dark-surface-container">
-                  <span className="w-10 h-10 rounded-xl bg-card-peach text-on-card-peach flex items-center justify-center shrink-0">
-                    <Info className="w-5 h-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
-                      About Bansify Mail
-                    </p>
-                    <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Fast webmail for your @bansify.com address • Powered by Cloudflare Workers &amp; D1
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </section>
-          )}
+          <SettingsAboutSection visible={showAbout} />
 
           <p className="pt-2 text-center text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Made in India ❤️ Made for India

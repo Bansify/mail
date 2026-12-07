@@ -26,7 +26,7 @@ Bansify Mail is a webmail app for `username@APP_DOMAIN` addresses.
   it to `gothwad-mail` (or `bansify-mail` after an Accounts-side rename) **and** it carries the
   `mail` scope (otherwise 403 `insufficient_scope`); see `docs/NATIVE_API.md`.
 
-Read `docs/MAIL.md` for how it works and `docs/SETUP.md` for the human setup steps.
+Read `docs/MAIL.md` for how it works, `docs/SETUP.md` for the human setup steps, and `docs/BANSIFY_ECOSYSTEM.md` before changing a cross-repository integration. The ecosystem map is a dated source snapshot, not a substitute for the owning repository's current contract or live deployment verification.
 
 ## Hard rules (from the project owner)
 
@@ -189,3 +189,6 @@ Read `docs/MAIL.md` for how it works and `docs/SETUP.md` for the human setup ste
   Route for a server-to-server call, so Mail got `200 text/html` from the SPA and reported 503
   `accounts_unexpected_response`. Server-side calls go to the Accounts Custom Domain
   (`api.bansify.com`); browser links go to `AUTH_SIGNIN_URL`.
+- Keep the scoped `workbox-build` → `glob` 14 override in `package.json` until upstream
+  Workbox uses a patched release. It clears the current build-tool audit findings, and
+  `npm run build` has been verified with it; rerun `npm audit` and the PWA build before changing it.

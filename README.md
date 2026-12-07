@@ -11,7 +11,7 @@ your address comes from your username
 - **Outbound**: one pluggable provider (`worker/src/send/`) — Resend by default, Cloudflare
   Email Sending optional. Called only from the Worker; see [docs/SENDING.md](docs/SENDING.md).
 
-Folders: **Inbox, Starred, Sent, Drafts, Trash**.
+Folders: **Inbox, Starred, Sent, Drafts, Archive, Trash**.
 
 **Several accounts, one browser.** Up to six Bansify accounts can stay signed in, exactly like
 Gmail: every tab owns one account (`/u/0/`, `/u/1/`, …), and the profile avatar opens the
@@ -136,5 +136,5 @@ The Worker is named `mail` in the Cloudflare dashboard and `worker/wrangler.toml
 
 - Attachments: only name, type and size are kept. The bytes are not stored yet.
 - Inbound is accounts-only: mail is kept only when Accounts' internal username endpoint confirms the name. Unknown names get a 550 bounce; lookup failures get 451. Email Routing stays off until the endpoint is confirmed working.
-- No Undo for Trash. No restore from Trash yet.
+- The web UI has no restore/Undo action from Trash yet. The Worker API and native client contract support restoring a message to Inbox.
 - Refresh is manual. There is no polling.

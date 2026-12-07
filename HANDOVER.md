@@ -1,8 +1,16 @@
 # HANDOVER.md — where this repository stands
 
-Last updated: 2026-10-23. Read this first if you are picking the work up.
+Last updated: 2026-12-07. Read this first, then `AGENTS.md` and `docs/BANSIFY_ECOSYSTEM.md` before cross-repository work.
 
-## Latest: phone chrome, Archive, and the switching contract
+## Current snapshot — 2026-12-07
+
+- This checkout is `Bansify/mail` at `15a0800ac789195ca0b15dcb5fcb050d0c07565`; it is the Mail repository, not the separate Accounts, Drive, Browser or Mail Android repositories.
+- The latest recorded task is the expressive Bansify UI redesign across the shell, list, reader, compose and Settings (`TASK.md`). Its intent is visual-only: preserve Worker, D1, account isolation, email-reader sandbox and browser embed contracts.
+- Read `docs/BANSIFY_ECOSYSTEM.md` for reviewed sibling-repository boundaries, source revisions and known documentation conflicts. That file is a dated source snapshot, not production verification.
+- On 2026-12-07, `npm run check:sizes`, `npm run lint`, `npm run build`, and the full `npm test` suite passed. UI tests were run with `npm run preview:api` active. This verifies the local checkout only, not production deployment.
+- Production deployment, Accounts live SSO, inbound Email Routing, and current Cloudflare Pages/Worker configuration were not inspected in this session. Do not infer them from GitHub source or local tests.
+
+## 2026-10-23 — phone chrome, Archive, and the switching contract
 
 **Phones have no bottom tab bar.** `MobileBottomNav.tsx` (5 folder tabs) was deleted outright, along
 with its import/render in `App.tsx` — folders on a phone live in the drawer behind the hamburger.
@@ -104,41 +112,17 @@ bootstrap, send count, unread counts). It now waits for **identity only**:
 
 Full reasoning, contract and local measurements: `docs/STARTUP.md`.
 
-## What is verified locally
+## Local verification — 2026-12-07
 
-```bash
-npm ci
-npm test        # 223 pass, 0 fail
-npm run lint    # web + worker typecheck
-npm run build   # 24 precache entries, 500.30 KiB
-node tools/check-file-sizes.mjs                                   # 93 files, none > 500 lines
-npx wrangler deploy --dry-run --config worker/wrangler.toml        # clean
-```
+The current checkout passed `npm run check:sizes` (118 files, none over 500 lines), `npm run lint`, `npm run build`, and `npm test`. The UI tests require the local API: start `npm run preview:api` (port 8787) before `npm test` / `npm run test:ui`.
 
-UI tests need the local API: `npm run preview:api` (port 8787) before `npm run test:ui`.
+`npm audit fix` updated compatible dependencies. The remaining Workbox findings were cleared by a scoped `workbox-build` override to patched `glob` 14; `npm audit` now reports zero findings. The production dependency audit is also clean. The override is build-tool-only and the PWA production build passed with it.
 
-## What is NOT done
+## Deployment and verification boundary
 
-* **Nothing is deployed.** The Worker and the Pages site still run the previous code. Local green
-  tests say nothing about production latency.
-* The local timing numbers (identity ≈ 0.9–1.1 ms vs full ≈ 1.2–2.5 ms; shell at 138 ms while the
-  metadata was held for 2 s) come from `node:sqlite`, not from Cloudflare D1. Do not quote a
-  production latency figure until it is measured in production.
-* `Bansify/accounts` was not modified. Mail keeps compatibility with the existing Accounts
-  response contract.
+The October 2026 deployment note below is historical, not a statement about the current live site. Production status has not been checked as part of the 2026-12-07 documentation work. Pages and the Worker deploy independently; a source merge, green local tests, or GitHub commit does not prove either one is live. Use `docs/SETUP.md` for owner-run deployment and verification steps, and obtain explicit authorization before any live operation.
 
-## Deploy steps (owner)
-
-1. **Worker** (the new routes and the split payload):
-   ```bash
-   npx wrangler deploy --config worker/wrangler.toml
-   ```
-2. **Pages** (the new frontend): production root directory stays `/`; build command
-   `npm run build`, output `dist`. Push to the branch Pages builds, or trigger a new deployment.
-3. Verify in production: open Mail signed in and check the network panel —
-   `GET /api/session?meta=0` first (shell paints), then `/api/session/meta` and
-   `/api/mail/messages?folder=inbox` in parallel. A signed-out browser must still get a 401 with
-   `signinUrl` and be sent to Accounts exactly once.
+The older local startup timings were measured with `node:sqlite`, not Cloudflare D1. Do not quote them as production latency. `Bansify/accounts` is a separate repository and was not modified from this Mail checkout.
 
 ## Rules that must not be broken
 
