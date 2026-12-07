@@ -24,10 +24,11 @@
 | Conditional GET | **Done** | `ETag`/`304` on message detail; a repeat open skips gzip decompression and the download. |
 | Folder + detail cache | **Done** | Cached list paints instantly, revalidates in the background; prefetch on hover/touch. |
 | Bundle size | **Done** | Compose/Settings are lazy chunks; first paint ships the inbox only (87.95 kB gzip main). |
-| Mobile layout | **Done** | `100dvh` + `min-h-0` flex shell, 5-folder bottom bar with unread badge, safe-area padding, skeletons. |
+| Mobile layout | **Done** | `100dvh` + `min-h-0` flex shell, folders in the drawer (no bottom folder tab bar), safe-area padding, skeletons. |
 | Desktop layout | **Done** | Collapsible sidebar with unread badge, split reading pane, focus rings, `/` search shortcut. |
 | PWA | **Done** | Manifest `display_override`/shortcuts, offline app shell, fonts + images cached, `/api/*` never cached. |
 | Accessibility | **Done** | `prefers-reduced-motion`, visible focus, 44px+ targets, unread announced as text. |
+| Expressive Mail UI | **Implemented and locally verified (2026-12-07)** | Scalloped motifs, grouped message cards, pastel avatars, and redesigned Compose/Settings; `npm test`, lint, build and size checks pass. See the newest `TASK.md` entry. |
 
 ## Phase 2.9 — Native app backend
 
@@ -39,8 +40,8 @@
 | Restore from Trash (Undo) | **Done** | `moveToInbox` / `folder: "inbox"` on `PATCH /api/mail/messages/:id`. |
 | Batch actions + Empty Trash | **Done** | `POST /api/mail/messages/batch`, `DELETE /api/mail/trash`, both scoped to the session user. |
 | App Links bridge | **Done** | `public/oauth/callback/index.html` + `.well-known/assetlinks.json`, pinned ahead of the SPA rewrite and excluded from the SW navigation fallback. |
-| Android app wiring | **Open** | `Bansify/mailapp` has no HTTP client yet; this repo provides the contract and its tests. |
-| Deploy | **Pending** | Worker + Pages. |
+| Android app wiring | **Separate repo; README reviewed** | `Bansify/mailapp` documents a native OAuth client and Mail Worker API integration; the Android source is not in this checkout and was not reviewed in this task. Check its current source before changing the contract. |
+| Deploy | **Not verified here** | Pages and Worker deploy independently; source status is not proof of production deployment. See `docs/SETUP.md` and `docs/BANSIFY_ECOSYSTEM.md`. |
 
 ## Phase 2.8 — Provider-neutral sending
 
@@ -98,7 +99,7 @@
 
 - **Live Accounts SSO still needs verification** in production. The status codes in
   `docs/MAIL.md` name the failing branch.
-- No Undo for moving to Trash. No "restore from Trash" yet.
+- The web UI has no restore/Undo action from Trash yet. The Worker supports restore-to-Inbox and the separate Android client documents restore support.
 - Search filters only the list already loaded in the browser.
 - Sidebar folder counts are not shown (there is no cheap server count).
 - No polling and no live updates. Refresh is manual.
@@ -110,7 +111,7 @@
 
 - Tiny attachment storage on R2 (free tier) with a per-user cap.
 - Threading (grouping replies).
-- Restore from Trash.
+- Add a web UI restore-from-Trash action (the Worker API already supports restore-to-Inbox).
 - Server-side search (SQLite `LIKE` or FTS5).
 - Optional scheduled cleanup with a Cron Trigger, as a safety net behind the inline runs.
 
@@ -118,13 +119,13 @@
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Accounts service (other repo) | **Blocked** | Prompt ready: `docs/ACCOUNTS_AGENT_PROMPT.md`. Per-account session cookies + active slot + switch API. |
+| Accounts service (other repo) | **Implemented in reviewed source; live state unverified** | Reviewed `Bansify/accounts@0be3e4b275bc`: six-slot sessions, account routes and shared widget exist. See `docs/BANSIFY_ECOSYSTEM.md`; confirm production behavior separately. |
 | Mail proxy API | **Done** | `GET /api/mail/accounts`, `POST …/switch`, `POST …/signout`, `GET …/add` in `worker/src/accounts.ts`; 404 → `unsupported: true`. |
 | Per-account unread | **Done** | One grouped D1 query, only for Accounts-verified usernames. |
 | Switcher UI | **Done** | `AccountSheet` list with avatars, unread pills, active check, per-row sign-out, add-account; `+n` avatar bubble; `Shift+A`. |
 | Instant switch | **Done** | Caches cleared, provider keyed by username, session re-read without a reload. |
-| Local + automated verification | **Done** | Two-account dev stub; 14 worker tests + 1 jsdom switch test (108 total). |
-| Live two-account check | **Pending** | Needs the Accounts PR deployed. |
+| Local + automated verification | **Pass, 2026-12-07** | `npm run check:sizes`, `npm run lint`, `npm run build` and the full `npm test` suite passed. UI suite requires `npm run preview:api` to be running first. Production remains unverified. |
+| Live two-account check | **Not verified here** | Requires an owner-authorized production check; do not infer deployment from source or local tests. |
 
 ## Code hygiene — file size policy
 

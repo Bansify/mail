@@ -2,6 +2,22 @@
 
 Updated every session. Newest first.
 
+## 2026-12-07 — Bansify ecosystem documentation and Mail status corrections
+
+**Owner request:** document where Accounts, Mail, Drive, Browser, Notes and related products live, how they integrate, and preserve enough durable context to avoid guessing across repositories.
+
+**What changed**
+
+- Added `docs/BANSIFY_ECOSYSTEM.md`: dated source snapshot, repository revisions reviewed, architecture map, product/data ownership, Accounts SSO/OAuth boundaries, Mail/Drive/Browser/Notes links, related repository directory, deployment caveats, and known upstream documentation conflicts.
+- Reviewed sibling public GitHub sources read-only; no sibling repository was modified. The only working checkout remains `Bansify/mail`.
+- Updated `AGENTS.md` and `README.md` to point contributors at the ecosystem map before cross-repository work.
+- Corrected stale Mail docs: Archive is listed as a folder; the message PATCH contract includes archive/restore; restore-to-Inbox exists in the API while the web UI still lacks a restore control; multi-account source status is separated from live deployment status.
+- Refreshed `HANDOVER.md` so its date, latest task, source scope and deployment-verification boundary are explicit. Updated `PLAN.md` statuses that contradicted the current Mail source or the reviewed Accounts/Mail Android source.
+- `npm test` first exposed `SettingsModal.tsx` at 547 lines, above the hard 500-line rule. Split Keyboard Shortcuts and Privacy/About into `SettingsShortcutsSection.tsx` and `SettingsAboutSection.tsx` without changing their UI or behavior.
+- Updated compatible lockfile dependencies, added a scoped `workbox-build` override to patched `glob` 14 to clear the remaining audit findings, and replaced Vite config `__dirname` with `import.meta.dirname` to remove the Vite 8 config-loader warning.
+
+**Verification:** `npm run check:sizes` (118 files), `npm run lint`, `npm run build`, and `npm test` pass on 2026-12-07. The full UI suite ran with `npm run preview:api` active. Production deployment was not checked. `npm audit fix` plus a scoped `workbox-build` → patched `glob` 14 override cleared the dependency findings; `npm audit` reports zero vulnerabilities.
+
 ## 2026-12-07 — Expressive Bansify UI redesign across Inbox, Drawer, Reader, Compose, and Settings
 
 **Owner request:** adopt the expressive Bansify Mail UI (scalloped badge motifs, grouped message cards, pastel avatar tiles, mint Compose and Reply pills, and the Bansify Browser-style Settings screen) while keeping every production Cloudflare Worker, D1, multi-account, and security contract untouched.

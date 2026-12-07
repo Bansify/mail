@@ -217,15 +217,15 @@ All JSON. Everything except `/api/health` needs a signed-in session.
 | GET | `/api/session` | Combined response, kept for existing consumers: identity + `meta: true`, `unread`, `limits`. The web app no longer uses it on boot. |
 | GET | `/api/mail/settings` | `{ retentionLimit, storageUsedBytes, storageQuotaBytes, totalMessages, starredMessages }`. |
 | PATCH | `/api/mail/settings` | Body: `{ retentionLimit: 500 \| 1500 \| 0 }`. Saves, runs retention immediately, returns the updated stats plus `cleanup: { trashPurged, trimmed }`. |
-| GET | `/api/mail/messages?folder=inbox\|starred\|sent\|drafts\|trash\|all&limit=&before=&q=&unread=&starred=&hasAttachment=` | One page, newest first (max 100). Returns `nextBefore` for "Load more". `all` (and a bare `q`/filter with no folder) spans inbox + sent + drafts and never Trash. See "Search and filters" below. |
+| GET | `/api/mail/messages?folder=inbox\|starred\|sent\|drafts\|archive\|trash\|all&limit=&before=&q=&unread=&starred=&hasAttachment=` | One page, newest first (max 100). Returns `nextBefore` for "Load more". `all` (and a bare `q`/filter with no folder) spans inbox + sent + drafts and never Trash. See "Search and filters" below. |
 | GET | `/api/mail/messages/:id` | One message with its decompressed body. Sends an `ETag` and answers **304** to a matching `If-None-Match`, so re-opening a seen mail skips the gzip work and the download. |
-| PATCH | `/api/mail/messages/:id` | Body: `{ isRead?, isStarred?, moveToTrash?, moveToInbox?, folder? }`. `moveToInbox: true` (or `folder: "inbox"`) restores a trashed message — the Undo a swipe-to-trash needs. `folder` may only be `"inbox"` or `"trash"`. |
+| PATCH | `/api/mail/messages/:id` | Body: `{ isRead?, isStarred?, moveToTrash?, moveToInbox?, moveToArchive?, folder? }`. `moveToInbox: true` (or `folder: "inbox"`) restores a trashed message; `moveToArchive: true` (or `folder: "archive"`) archives it. `folder` accepts `"inbox"`, `"archive"` or `"trash"` for one move target. The web UI currently has no restore-from-Trash control. |
 | DELETE | `/api/mail/messages/:id` | Permanent delete. Only for items already in Trash. |
 | POST | `/api/mail/messages/batch` | Bulk action: `{ ids: string[], isRead? \| isStarred? \| moveToTrash? \| moveToInbox? \| deleteFromTrash? }`. 1..100 ids, one statement, scoped to the caller. Returns `{ ok: true, updated }`. |
 | DELETE | `/api/mail/trash` | Empties **this user's** Trash: `{ ok: true, deleted }`. |
 | POST | `/api/mail/drafts` | Create or update a draft: `{ id?, to, cc, bcc, subject, body }`. |
 | DELETE | `/api/mail/drafts/:id` | Delete a draft. |
-| GET | `/api/mail/accounts` | Signed-in accounts for the switcher: `{ activeId, accounts[], unread{} }`. Empty + `unsupported: true` when Accounts has no multi-account API yet. |
+| GET | `/api/mail/accounts` | Signed-in accounts for the switcher: `{ activeId, accounts[], unread{} }`. An Accounts `404` is exposed as `unsupported: true` so Mail degrades safely if the upstream feature is absent. |
 | POST | `/api/mail/accounts/switch` | `{ id }` → makes that account the active one. 409 `account_not_signed_in` if Accounts no longer has a session for it. |
 | POST | `/api/mail/accounts/signout` | `{ id }` → signs one account out; the active account moves to the next one, or the browser is signed out. |
 | POST | `/api/mail/accounts/signout-all` | Signs every slot out (`Accounts /auth/signout`). The next `/api/session` answers 401, which is the one place that decides where the browser goes. |
