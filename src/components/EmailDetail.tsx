@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Trash2, Mail, Star, Printer, Forward, Reply, Send, Paperclip } from 'lucide-react';
+import { ArrowLeft, Trash2, Mail, Star, Printer, Forward, Reply, Send, Paperclip, Archive } from 'lucide-react';
 import { useMail } from '../context/MailContext';
+import { avatarPalette, ScallopBadge } from './RailBits';
 
 // Email HTML is untrusted. We render it in an iframe with:
 //   - sandbox without allow-scripts/allow-same-origin -> no scripts, no access to this app.
@@ -10,7 +11,7 @@ const EMAIL_CSP =
   "default-src 'none'; img-src https: data: cid:; style-src 'unsafe-inline'; font-src https: data:; media-src https: data:";
 
 function buildSrcDoc(html: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${EMAIL_CSP}"><base target="_blank"><style>html,body{margin:0;padding:16px;background:#fff;color:#111;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.6;word-wrap:break-word;}img{max-width:100%;height:auto;}</style></head><body>${html}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${EMAIL_CSP}"><base target="_blank"><style>html,body{margin:0;padding:18px;background:#fff;color:#1C1B22;font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.65;word-wrap:break-word;}img{max-width:100%;height:auto;border-radius:12px;}</style></head><body>${html}</body></html>`;
 }
 
 export const EmailDetail: React.FC = () => {
@@ -19,6 +20,7 @@ export const EmailDetail: React.FC = () => {
     isLoadingSelected,
     setSelectedEmailId,
     deleteEmails,
+    archiveEmails,
     markAsRead,
     toggleStar,
     sendEmail,
@@ -32,14 +34,13 @@ export const EmailDetail: React.FC = () => {
 
   if (!selectedEmail) {
     return (
-      <div className="flex-1 flex items-center justify-center h-full bg-white dark:bg-[#212121] text-neutral-400">
+      <div className="flex-1 flex items-center justify-center h-full bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant">
         <p className="text-sm">Select a conversation to read</p>
       </div>
     );
   }
 
   const isTrash = currentFolder === 'trash';
-  // Replying to a message you sent goes back to its recipients.
   const replyTo = selectedEmail.folder === 'sent' ? selectedEmail.toRecipients : [selectedEmail.senderEmail];
 
   const handleSendReply = async () => {
@@ -68,161 +69,202 @@ export const EmailDetail: React.FC = () => {
 
   const handlePrint = () => window.print();
 
-  const dateLabel = new Date(selectedEmail.timestamp).toLocaleString([], {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const ts = new Date(selectedEmail.timestamp);
+  const timeLabel = ts.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const dateLabel = ts.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  const paletteClass = avatarPalette(selectedEmail.senderEmail || selectedEmail.senderName || selectedEmail.id);
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-white dark:bg-[#212121] overflow-hidden select-none">
-      {/* ----- Action bar ----- */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-neutral-200 px-2 sm:px-4 dark:border-[#333333]">
+    <div className="flex-1 flex flex-col h-full bg-light-surface dark:bg-dark-surface overflow-hidden select-none">
+      {/* Contextual Top Bar */}
+      <header className="px-4 sm:px-5 pt-3 pb-2 flex items-center justify-between gap-2 shrink-0">
         <button
+          type="button"
           onClick={() => setSelectedEmailId(null)}
-          className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-neutral-100 dark:hover:bg-[#2e2e2e] text-neutral-600 dark:text-neutral-300"
+          className="relative inline-flex items-center justify-center w-11 h-11 text-light-on-surface dark:text-dark-on-surface hover:opacity-85 transition-opacity cursor-pointer"
           title="Back"
           aria-label="Back to conversations list"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ScallopBadge className="absolute inset-0 w-full h-full text-light-surface-container dark:text-dark-surface-container" />
+          <ArrowLeft className="relative z-10 w-5 h-5" strokeWidth={2} />
         </button>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
+            type="button"
             onClick={() => toggleStar(selectedEmail.id)}
-            className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-neutral-100 dark:hover:bg-[#2e2e2e]"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer"
             title={selectedEmail.isStarred ? 'Unstar' : 'Star'}
             aria-label={selectedEmail.isStarred ? 'Unstar' : 'Star'}
           >
             <Star
-              className={`w-4 h-4 ${selectedEmail.isStarred ? 'fill-amber-400 text-amber-400' : 'text-neutral-400'}`}
+              className={`w-4 h-4 ${
+                selectedEmail.isStarred
+                  ? 'fill-amber-400 text-amber-500 dark:fill-card-peach dark:text-card-peach'
+                  : ''
+              }`}
             />
           </button>
           <button
+            type="button"
             onClick={() => markAsRead([selectedEmail.id], false)}
-            className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-neutral-100 dark:hover:bg-[#2e2e2e] text-neutral-600 dark:text-neutral-300"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer"
             title="Mark unread"
             aria-label="Mark unread"
           >
             <Mail className="w-4 h-4" />
           </button>
+          {currentFolder !== 'archive' && (
+            <button
+              type="button"
+              onClick={() => archiveEmails([selectedEmail.id])}
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer"
+              title="Archive"
+              aria-label="Archive"
+            >
+              <Archive className="w-4 h-4" />
+            </button>
+          )}
           <button
+            type="button"
             onClick={handlePrint}
-            className="hidden md:flex w-9 h-9 items-center justify-center rounded-full hover:bg-neutral-100 dark:hover:bg-[#2e2e2e] text-neutral-600 dark:text-neutral-300"
+            className="hidden md:inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer"
             title="Print"
             aria-label="Print"
           >
             <Printer className="w-4 h-4" />
           </button>
           <button
+            type="button"
             onClick={() => deleteEmails([selectedEmail.id])}
-            className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-neutral-100 dark:hover:bg-[#2e2e2e] text-neutral-600 dark:text-neutral-300"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-rose-600 dark:text-card-rose hover:opacity-85 transition-opacity cursor-pointer"
             title={isTrash ? 'Delete forever' : 'Move to Trash'}
             aria-label={isTrash ? 'Delete forever' : 'Move to Trash'}
           >
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* ----- Header ----- */}
-      <div className="px-4 sm:px-6 pt-4 pb-3 border-b border-neutral-100 dark:border-[#2e2e2e] shrink-0">
-        <h2 className="text-lg font-bold text-neutral-900 dark:text-white break-words">
-          {selectedEmail.subject || '(no subject)'}
-        </h2>
-        <div className="mt-2 flex items-start gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#0494f4] text-white flex items-center justify-center font-bold text-sm shrink-0">
-            {(selectedEmail.senderName || '?').charAt(0).toUpperCase()}
-          </div>
-          <div className="min-w-0 text-xs text-neutral-500 dark:text-neutral-400">
-            <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 truncate">
-              {selectedEmail.senderName}{' '}
-              <span className="font-normal text-neutral-500">&lt;{selectedEmail.senderEmail}&gt;</span>
-            </p>
-            <p className="truncate">To: {selectedEmail.toRecipients.join(', ') || '(none)'}</p>
-            {selectedEmail.ccRecipients.length > 0 && (
-              <p className="truncate">Cc: {selectedEmail.ccRecipients.join(', ')}</p>
-            )}
-            <p>{dateLabel}</p>
-          </div>
-        </div>
-      </div>
+      {/* Main Scrollable Content */}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 pt-1 pb-5 flex flex-col gap-4 select-text">
+        {/* Subject & Sender Card */}
+        <section className="flex flex-col gap-3 shrink-0">
+          <h1 className="text-[22px] leading-snug font-bold text-light-on-surface dark:text-dark-on-surface text-balance break-words">
+            {selectedEmail.subject || '(no subject)'}
+          </h1>
 
-      {/* ----- Body ----- */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain select-text">
-        {isLoadingSelected && !selectedEmail.bodyText && !selectedEmail.bodyHtml ? (
-          <div className="animate-pulse space-y-3 p-5 sm:p-6" aria-busy="true" aria-label="Loading message">
-            <div className="h-3 w-2/3 rounded bg-neutral-200 dark:bg-[#333333]" />
-            <div className="h-3 w-full rounded bg-neutral-100 dark:bg-[#2e2e2e]" />
-            <div className="h-3 w-11/12 rounded bg-neutral-100 dark:bg-[#2e2e2e]" />
-            <div className="h-3 w-3/4 rounded bg-neutral-100 dark:bg-[#2e2e2e]" />
+          <div className="rounded-[24px] bg-light-surface-container dark:bg-dark-surface-container p-3.5 flex items-center gap-3.5">
+            <span
+              className={`w-11 h-11 rounded-full ${paletteClass} flex items-center justify-center shrink-0 font-bold text-base`}
+            >
+              {(selectedEmail.senderName || '?').charAt(0).toUpperCase()}
+            </span>
+            <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[15px] font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
+                  {selectedEmail.senderName}
+                </span>
+                <span className="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0 tabular-nums">
+                  {timeLabel}
+                </span>
+              </div>
+              <span className="text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                {selectedEmail.senderEmail} • To: {selectedEmail.toRecipients.join(', ') || '(none)'}
+              </span>
+              {selectedEmail.ccRecipients.length > 0 && (
+                <span className="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                  Cc: {selectedEmail.ccRecipients.join(', ')}
+                </span>
+              )}
+              <span className="text-xs font-semibold text-light-primary dark:text-card-mint tabular-nums">
+                {dateLabel}
+              </span>
+            </div>
           </div>
-        ) : selectedEmail.bodyHtml ? (
-          // Fills the available height instead of a fixed 60vh, so long mail is
-          // readable on a phone without a scroll bar inside a scroll bar.
-          <div className="flex min-h-[240px] flex-1 flex-col">
-            <iframe
-              title="Message body"
-              // No allow-scripts: scripts stay off. Popups are allowed only so links open in a new tab.
-              sandbox="allow-popups allow-popups-to-escape-sandbox"
-              srcDoc={buildSrcDoc(selectedEmail.bodyHtml)}
-              className="w-full flex-1 border-0 bg-white"
-              style={{ minHeight: '240px' }}
-            />
-          </div>
-        ) : (
-          <div className="whitespace-pre-wrap break-words p-4 text-sm leading-relaxed text-neutral-800 select-text sm:p-6 dark:text-neutral-200">
-            {selectedEmail.bodyText || '(empty message)'}
-          </div>
-        )}
+        </section>
+
+        {/* Readable Email Body Card */}
+        <article className="rounded-[24px] bg-light-surface-bright text-light-on-surface overflow-hidden shadow-xs border border-light-outline-variant/50 dark:border-dark-outline-variant/40 flex-1 flex flex-col min-h-[240px]">
+          {isLoadingSelected && !selectedEmail.bodyText && !selectedEmail.bodyHtml ? (
+            <div className="animate-pulse space-y-3 p-5 sm:p-6" aria-busy="true" aria-label="Loading message">
+              <div className="h-3.5 w-2/3 rounded-full bg-light-surface-container-high" />
+              <div className="h-3 w-full rounded-full bg-light-surface-container" />
+              <div className="h-3 w-11/12 rounded-full bg-light-surface-container" />
+              <div className="h-3 w-3/4 rounded-full bg-light-surface-container" />
+            </div>
+          ) : selectedEmail.bodyHtml ? (
+            <div className="flex min-h-[240px] flex-1 flex-col">
+              <iframe
+                title="Message body"
+                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                srcDoc={buildSrcDoc(selectedEmail.bodyHtml)}
+                className="w-full flex-1 border-0 bg-white"
+                style={{ minHeight: '240px' }}
+              />
+            </div>
+          ) : (
+            <div className="whitespace-pre-wrap break-words p-5 sm:p-6 text-[14px] leading-relaxed text-light-on-surface select-text">
+              {selectedEmail.bodyText || '(empty message)'}
+            </div>
+          )}
+        </article>
 
         {selectedEmail.attachments.length > 0 && (
-          <div className="shrink-0 border-t border-neutral-100 px-4 pb-4 pt-3 sm:px-6 dark:border-[#2e2e2e]">
-            <p className="text-xs font-semibold text-neutral-500 mb-2">
+          <div className="shrink-0 rounded-[20px] bg-light-surface-container dark:bg-dark-surface-container p-3.5">
+            <p className="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant mb-2">
               {selectedEmail.attachments.length} attachment{selectedEmail.attachments.length > 1 ? 's' : ''}
             </p>
             <div className="flex flex-wrap gap-2">
               {selectedEmail.attachments.map((att, i) => (
                 <div
                   key={`${att.name}-${i}`}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-neutral-200 dark:border-[#383838] bg-neutral-50 dark:bg-[#282828] text-xs"
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-light-surface-container-high dark:bg-dark-surface-container-high text-xs"
                 >
-                  <Paperclip className="w-3.5 h-3.5 text-[#0494f4]" />
-                  <span className="font-medium text-neutral-800 dark:text-neutral-200 truncate max-w-[200px]">
+                  <Paperclip className="w-3.5 h-3.5 text-light-primary dark:text-card-mint" />
+                  <span className="font-medium text-light-on-surface dark:text-dark-on-surface truncate max-w-[200px]">
                     {att.name}
                   </span>
-                  <span className="text-[10px] text-neutral-400 font-mono">{att.size}</span>
+                  <span className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono">
+                    {att.size}
+                  </span>
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-[11px] text-neutral-400">
+            <p className="mt-2 text-[11px] text-light-outline dark:text-dark-outline">
               Attachment files are not stored yet. Only their names and sizes are shown.
             </p>
           </div>
         )}
       </div>
 
-      {/* ----- Reply / forward ----- */}
-      <div className="shrink-0 border-t border-neutral-200 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 dark:border-[#333333]">
+      {/* Bottom Reply / Forward Pill Bar */}
+      <footer className="shrink-0 px-4 sm:px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         {!isReplyOpen ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
+              type="button"
               onClick={() => setIsReplyOpen(true)}
               disabled={replyTo.length === 0}
-              className="flex items-center gap-2 px-4 py-2 rounded-full border border-neutral-200 dark:border-[#383838] text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-[#282828] disabled:opacity-50"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-card-mint text-on-card-mint font-semibold text-[14px] hover:opacity-95 transition-opacity disabled:opacity-50 cursor-pointer"
             >
-              <Reply className="w-3.5 h-3.5" /> Reply
+              <Reply className="w-4 h-4" strokeWidth={2} />
+              <span>Reply</span>
             </button>
+
             <button
+              type="button"
               onClick={handleForward}
-              className="flex items-center gap-2 px-4 py-2 rounded-full border border-neutral-200 dark:border-[#383838] text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-[#282828]"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-semibold text-[14px] hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
             >
-              <Forward className="w-3.5 h-3.5" /> Forward
+              <Forward className="w-4 h-4" strokeWidth={2} />
+              <span>Forward</span>
             </button>
           </div>
         ) : (
-          <div className="space-y-2">
-            <p className="text-xs text-neutral-500">
-              Reply to <span className="font-semibold">{replyTo.join(', ')}</span>
+          <div className="rounded-[24px] bg-light-surface-container dark:bg-dark-surface-container p-3.5 space-y-2.5">
+            <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Reply to <span className="font-semibold text-light-on-surface dark:text-dark-on-surface">{replyTo.join(', ')}</span>
             </p>
             <textarea
               value={replyBody}
@@ -230,26 +272,28 @@ export const EmailDetail: React.FC = () => {
               rows={4}
               autoFocus
               placeholder="Write your reply..."
-              className="w-full p-3 rounded-xl border border-neutral-200 dark:border-[#383838] bg-white dark:bg-[#1e1e1e] text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#0494f4]"
+              className="w-full p-3 rounded-2xl bg-light-surface-bright dark:bg-dark-surface-container-low text-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
             />
             <div className="flex items-center justify-end gap-2">
               <button
+                type="button"
                 onClick={() => setIsReplyOpen(false)}
-                className="px-4 py-2 text-xs font-medium rounded-xl hover:bg-neutral-100 dark:hover:bg-[#2e2e2e]"
+                className="px-4 py-2 text-xs font-semibold rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface hover:opacity-90 cursor-pointer"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleSendReply}
                 disabled={isSendingReply || !replyBody.trim()}
-                className="flex items-center gap-2 px-5 py-2 rounded-xl bg-[#0494f4] hover:bg-[#0382d6] text-white text-xs font-bold disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-card-mint text-on-card-mint text-xs font-semibold hover:opacity-95 disabled:opacity-50 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" /> {isSendingReply ? 'Sending…' : 'Send'}
               </button>
             </div>
           </div>
         )}
-      </div>
+      </footer>
     </div>
   );
 };

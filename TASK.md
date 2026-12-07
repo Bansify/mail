@@ -2,6 +2,18 @@
 
 Updated every session. Newest first.
 
+## 2026-12-07 — Expressive Bansify UI redesign across Inbox, Drawer, Reader, Compose, and Settings
+
+**Owner request:** adopt the expressive Bansify Mail UI (scalloped badge motifs, grouped message cards, pastel avatar tiles, mint Compose and Reply pills, and the Bansify Browser-style Settings screen) while keeping every production Cloudflare Worker, D1, multi-account, and security contract untouched.
+
+**What changed**
+
+- `src/index.css` & `src/components/RailBits.tsx`: added `@custom-variant dark` and the expressive light/dark surface tokens (`#F7F5FA` / `#121118`, container tiers, primary indigo `#4B46C8` / `#C2C0FF`, and the 6 pastel card palettes: blue, purple, cyan, peach, mint, rose), plus `ScallopBadge`, `ScallopWatermark`, deterministic `avatarPalette()`, and `groupedRowRadius()`.
+- `src/components/MailShell.tsx`, `src/components/NavPanel.tsx`, `src/components/AccountAvatarButton.tsx`: updated the shell header, left navigation rail, and mobile drawer to use scalloped icon backplates, mint Compose pill, colored folder icons, mint unread badges, and the bottom quota + account switcher card. Preserved the 3-slot mobile header contract (`[hamburger] [search] [dock avatar]`) and zero bottom `<nav>` elements.
+- `src/components/EmailList.tsx`: redesigned the message list into grouped segmented cards (`20px` outer corners, `4px` inner corners, `2px` gap) with pastel circular avatar checkboxes, mint unread dots and timestamps, count pill in the toolbar, and the floating mobile Compose pill.
+- `src/components/EmailDetail.tsx` & `src/components/ComposeModal.tsx`: added the scalloped back button, circular action pills, rounded sender card, bright readable body card (keeping the sandboxed CSP `iframe` untouched), and the bottom mint Reply / surface Forward pill bar.
+- `src/components/SettingsModal.tsx`: adopted the Bansify Browser settings layout — scalloped back and theme buttons framing the pill header, live settings search bar, Account hero card with Sync usage / Sign out actions, and grouped pastel-icon rows for Mailbox Storage & Email Retention (`role="radio"` options preserved), Appearance & Display, Keyboard Shortcuts, and Privacy & About.
+
 ## 2026-10-23 — Phone chrome, Archive, and the switching contract re-proved
 
 **Owner report:** "the bottom tab bar with 5 tabs should not exist — delete it at code level; check
@@ -395,54 +407,3 @@ not change. `useMail()` contract is untouched.
 (304.41 kB / 90.21 kB gzip), preview + `/api/mail/accounts` still fine. `dev-dist/` added to
 `.gitignore`.
 
----
-
-## 2026-10-20 — Account switcher built on the Mail side (Google flow), tested end to end
-
-**Owner request:** the prompt has been handed to the Accounts agent; build the Mail side in
-parallel with Google's flow: one profile section, every signed-in account, a ~1 second switch on
-tap.
-
-**Backend — `worker/src/accounts.ts` (new)**
-
-- `GET /api/mail/accounts`: proxies Accounts' list, then adds **per-account unread counts** from
-  Mail's D1 in one grouped query, only for usernames Accounts just verified.
-- `POST /api/mail/accounts/switch` `{id}`: proxies the switch, forwards rotated `Set-Cookie`
-  (reuses `keepAccountsCookies`), 401 only when Accounts really says signed out, 409
-  `account_not_signed_in` when the slot's session is gone.
-- `POST /api/mail/accounts/signout` `{id}`: per-account sign-out.
-- `GET /api/mail/accounts/add`: 302 to `{AUTH_SIGNIN_URL}/signin?choose=1&add=1&next=…`, built
-  from config (no open redirect).
-- Accounts 404 (feature not deployed) → `{ accounts: [], unread: {}, unsupported: true }`, so
-  Mail ships first and lights up later. Validation drops bad slot ids/usernames/duplicates, and
-  emails are derived server-side.
-- 14 new worker tests on real SQLite with a stubbed Accounts (72 total).
-
-**Frontend**
-
-- `mailApi`: `getAccounts`, `switchAccount`, `signOutAccount` + `AccountSummary`/`AccountsInfo`.
-- `useSession`: `refresh()` re-reads the session **without** the full-screen loading state.
-- `MailContext`: accounts state (`accounts`, `activeAccountId`, `accountUnread`,
-  `accountsUnsupported`, `switchingAccountId`), `refreshAccounts` (one GET per page load, no
-  polling), `switchAccount` (clears folder/detail/prefetch caches, selection, draft, then asks App
-  to re-read the session), `signOutAccount`.
-- `App.tsx`: `<MailProvider key={user.username}>` → a switch remounts the provider, so no cache
-  can survive an account change.
-- `AccountSheet`: the real switcher — avatar + name + address + unread pill + check on the active
-  row, spinner on the row being switched, per-row sign-out (confirm only for the last account),
-  “Add another account”. Single-account fallback card when Accounts has not shipped yet.
-- `Header`: `+n` bubble on the avatar when more accounts exist, `Shift+A` opens the sheet.
-- `tools/dev-server.mjs`: two-account Accounts stub (alice/bob) driven by a `gothwad_active`
-  cookie, so the preview and the UI test exercise the real switch path.
-
-**Verified**
-
-- `npm run lint` clean. `npm test` → **108 pass** (config 10, auth 5, worker **72**, d1 15,
-  ui **6** — the new one opens the switcher, taps bob, and asserts the app is fully bob after).
-- Manual: `GET /api/mail/accounts` → alice+bob with unread; `POST switch {id:"b"}` → 200,
-  `set-cookie: gothwad_active=b`; `GET /api/session` with that cookie → `bob@bansify.com`.
-- `npm run build` → main 302.40 kB (89.84 kB gzip); still one lazy chunk per modal.
-
-**Pending:** live check with the two real accounts once the Accounts PR lands.
-
----

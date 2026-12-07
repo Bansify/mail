@@ -8,12 +8,12 @@ export const Toast: React.FC = () => {
   if (!toast) return null;
 
   return (
-    <div className="fixed bottom-20 md:bottom-6 left-4 md:left-24 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#1e1e1e] text-white shadow-2xl border border-[#383838] select-none text-xs sm:text-sm animate-in fade-in slide-in-from-bottom-2 duration-150">
+    <div className="fixed bottom-20 md:bottom-6 left-4 md:left-24 z-50 flex items-center gap-3 px-4 py-3 rounded-full bg-dark-surface-container-high text-dark-on-surface shadow-2xl border border-dark-outline-variant/60 select-none text-xs sm:text-sm animate-in fade-in slide-in-from-bottom-2 duration-150">
       <span className="font-medium">{toast.message}</span>
 
       <button
         onClick={dismissToast}
-        className="p-1 rounded-full hover:bg-neutral-800 text-neutral-400 hover:text-white ml-1 transition-colors"
+        className="p-1 rounded-full hover:bg-white/10 text-dark-on-surface-variant hover:text-white ml-1 transition-colors cursor-pointer"
         aria-label="Dismiss notification"
       >
         <X className="w-3.5 h-3.5" />

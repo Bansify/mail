@@ -7,11 +7,9 @@ import {
   Send,
   Trash2,
   ArrowLeft,
-  List,
-  Quote,
-  MoreVertical,
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
+import { ScallopBadge } from './RailBits';
 
 export const ComposeModal: React.FC = () => {
   const {
@@ -24,6 +22,7 @@ export const ComposeModal: React.FC = () => {
     saveDraft,
     discardCompose,
     currentUser,
+    showToast,
   } = useMail();
 
   const [toInput, setToInput] = useState('');
@@ -85,7 +84,7 @@ export const ComposeModal: React.FC = () => {
     }
 
     if (finalTo.length === 0) {
-      alert('Please specify at least one recipient.');
+      showToast('Please specify at least one recipient.');
       return;
     }
 
@@ -99,116 +98,130 @@ export const ComposeModal: React.FC = () => {
 
   return (
     <div
-      className={`fixed z-50 transition-all duration-200 shadow-2xl border border-neutral-300 dark:border-[#383838] bg-white dark:bg-[#212121] flex flex-col ${
-        /* Mobile: ALWAYS 100% full screen */
-        'inset-0 sm:inset-auto'
-      } ${
+      className={`fixed z-50 transition-all duration-200 shadow-2xl border border-light-outline-variant/60 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface flex flex-col inset-0 sm:inset-auto ${
         isMaximized
-          ? 'sm:inset-6 sm:rounded-2xl'
+          ? 'sm:inset-6 sm:rounded-[24px] sm:overflow-hidden'
           : isMinimized
-          ? 'sm:bottom-0 sm:right-16 sm:w-72 sm:h-11 sm:rounded-t-xl sm:overflow-hidden'
-          : 'sm:bottom-0 sm:right-16 sm:w-[580px] sm:h-[540px] sm:rounded-t-2xl sm:overflow-hidden'
+          ? 'sm:bottom-0 sm:right-20 sm:w-72 sm:h-12 sm:rounded-t-[20px] sm:overflow-hidden'
+          : 'sm:bottom-0 sm:right-20 sm:w-[580px] sm:h-[540px] sm:rounded-t-[24px] sm:overflow-hidden'
       }`}
     >
-      {/* =========================================================================
-          A. MOBILE TOP BAR (Native Gmail Style)
-      ========================================================================= */}
-      <div className="sm:hidden h-14 px-3 bg-white dark:bg-[#212121] border-b border-neutral-200 dark:border-[#333333] flex items-center justify-between select-none">
-        <div className="flex items-center gap-3">
+      {/* Mobile Top Bar */}
+      <div className="sm:hidden px-4 pt-3 pb-2 bg-light-surface dark:bg-dark-surface flex items-center justify-between select-none">
+        <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={closeCompose}
-            className="w-10 h-10 flex items-center justify-center rounded-full text-neutral-600 dark:text-neutral-300"
+            className="relative w-11 h-11 flex items-center justify-center text-light-on-surface dark:text-dark-on-surface cursor-pointer"
             aria-label="Back"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ScallopBadge className="absolute inset-0 w-full h-full text-light-surface-container dark:text-dark-surface-container" />
+            <ArrowLeft className="relative z-10 w-5 h-5" />
           </button>
-          <span className="text-base font-bold text-neutral-900 dark:text-white">
+          <span className="text-lg font-bold text-light-on-surface dark:text-dark-on-surface">
             Compose
           </span>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           <button
-            onClick={() => handleSend()}
+            type="button"
+            onClick={discardCompose}
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-light-surface-container dark:bg-dark-surface-container text-rose-600 dark:text-card-rose cursor-pointer"
+            aria-label="Discard draft"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSend()}
             disabled={isSending}
-            className="w-10 h-10 flex items-center justify-center rounded-full text-[#0494f4] disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-card-mint text-on-card-mint font-semibold text-sm disabled:opacity-50 cursor-pointer"
             aria-label="Send email"
           >
-            <Send className="w-5 h-5 fill-current" />
+            <Send className="w-4 h-4" />
+            <span>{isSending ? 'Sending…' : 'Send'}</span>
           </button>
         </div>
       </div>
 
-      {/* =========================================================================
-          B. DESKTOP DOCK HEADER (Classic Gmail Floating Box)
-      ========================================================================= */}
+      {/* Desktop Dock Header */}
       <div
-        className="hidden sm:flex h-11 px-4 bg-neutral-100 dark:bg-[#282828] border-b border-neutral-200 dark:border-[#333333] items-center justify-between cursor-pointer select-none"
+        className="hidden sm:flex h-12 px-4 bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline-variant/50 dark:border-dark-outline-variant/40 items-center justify-between cursor-pointer select-none"
         onClick={isMinimized ? minimizeCompose : undefined}
       >
-        <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">
+        <span className="text-xs font-bold text-light-on-surface dark:text-dark-on-surface truncate">
           {data.subject ? data.subject : 'New Message'}
         </span>
 
         <div className="flex items-center gap-1">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               minimizeCompose();
             }}
-            className="p-1 rounded hover:bg-neutral-200 dark:hover:bg-[#383838] text-neutral-600 dark:text-neutral-300"
+            className="p-1.5 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+            aria-label="Minimize"
           >
             <Minus className="w-3.5 h-3.5" />
           </button>
 
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               maximizeCompose();
             }}
-            className="p-1 rounded hover:bg-neutral-200 dark:hover:bg-[#383838] text-neutral-600 dark:text-neutral-300"
+            className="p-1.5 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+            aria-label={isMaximized ? 'Restore size' : 'Maximize'}
           >
             {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
 
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               closeCompose();
             }}
-            className="p-1 rounded hover:bg-neutral-200 dark:hover:bg-[#383838] text-neutral-600 dark:text-neutral-300"
+            className="p-1.5 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* =========================================================================
-          COMPOSE FORM FIELDS
-      ========================================================================= */}
+      {/* Compose Form Fields */}
       {(!isMinimized || window.innerWidth < 640) && (
-        <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-[#212121]">
+        <div className="flex-1 flex flex-col overflow-hidden bg-light-surface dark:bg-dark-surface">
           {/* From indicator on Mobile */}
-          <div className="sm:hidden flex items-center px-4 py-2.5 border-b border-neutral-100 dark:border-[#2e2e2e] text-xs">
-            <span className="text-neutral-400 font-medium w-12">From</span>
-            <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+          <div className="sm:hidden flex items-center px-4 py-2.5 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/30 text-xs">
+            <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant font-medium w-12">
+              From
+            </span>
+            <span className="font-semibold text-light-on-surface dark:text-dark-on-surface">
               {currentUser.email}
             </span>
           </div>
 
           {/* To field */}
-          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-neutral-100 dark:border-[#2e2e2e] min-h-[44px]">
-            <span className="text-xs font-medium text-neutral-400 w-12 sm:w-10">To</span>
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/30 min-h-[44px]">
+            <span className="text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant w-12 sm:w-10">
+              To
+            </span>
 
             {data.to.map((recipient) => (
               <span
                 key={recipient}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#0494f4]/15 text-[#0494f4] text-xs font-semibold"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-card-blue text-on-card-blue text-xs font-semibold"
               >
                 {recipient}
                 <button
                   type="button"
                   onClick={() => handleRemoveRecipient('to', recipient)}
+                  className="cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -227,17 +240,25 @@ export const ComposeModal: React.FC = () => {
               }}
               onBlur={() => handleAddRecipient('to', toInput)}
               placeholder={data.to.length === 0 ? 'Recipients' : ''}
-              className="flex-1 min-w-[120px] bg-transparent text-sm text-neutral-900 dark:text-white focus:outline-none"
+              className="flex-1 min-w-[120px] bg-transparent text-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none"
             />
 
-            <div className="flex items-center gap-2 text-xs font-semibold text-neutral-500">
+            <div className="flex items-center gap-2 text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {!showCc && (
-                <button type="button" onClick={() => setShowCc(true)} className="hover:text-[#0494f4]">
+                <button
+                  type="button"
+                  onClick={() => setShowCc(true)}
+                  className="hover:text-light-primary dark:hover:text-card-mint cursor-pointer"
+                >
                   Cc
                 </button>
               )}
               {!showBcc && (
-                <button type="button" onClick={() => setShowBcc(true)} className="hover:text-[#0494f4]">
+                <button
+                  type="button"
+                  onClick={() => setShowBcc(true)}
+                  className="hover:text-light-primary dark:hover:text-card-mint cursor-pointer"
+                >
                   Bcc
                 </button>
               )}
@@ -246,12 +267,14 @@ export const ComposeModal: React.FC = () => {
 
           {/* Cc field */}
           {showCc && (
-            <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-neutral-100 dark:border-[#2e2e2e] min-h-[40px]">
-              <span className="text-xs font-medium text-neutral-400 w-12 sm:w-10">Cc</span>
+            <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/30 min-h-[40px]">
+              <span className="text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant w-12 sm:w-10">
+                Cc
+              </span>
               {data.cc.map((recipient) => (
                 <span
                   key={recipient}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0494f4]/15 text-[#0494f4] text-xs font-semibold"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-card-purple text-on-card-purple text-xs font-semibold"
                 >
                   {recipient}
                   <button type="button" onClick={() => handleRemoveRecipient('cc', recipient)}>
@@ -271,19 +294,21 @@ export const ComposeModal: React.FC = () => {
                 }}
                 onBlur={() => handleAddRecipient('cc', ccInput)}
                 placeholder="Carbon copy"
-                className="flex-1 min-w-[120px] bg-transparent text-sm text-neutral-900 dark:text-white focus:outline-none"
+                className="flex-1 min-w-[120px] bg-transparent text-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none"
               />
             </div>
           )}
 
           {/* Bcc field */}
           {showBcc && (
-            <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-neutral-100 dark:border-[#2e2e2e] min-h-[40px]">
-              <span className="text-xs font-medium text-neutral-400 w-12 sm:w-10">Bcc</span>
+            <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/30 min-h-[40px]">
+              <span className="text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant w-12 sm:w-10">
+                Bcc
+              </span>
               {data.bcc.map((recipient) => (
                 <span
                   key={recipient}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0494f4]/15 text-[#0494f4] text-xs font-semibold"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-card-cyan text-on-card-cyan text-xs font-semibold"
                 >
                   {recipient}
                   <button type="button" onClick={() => handleRemoveRecipient('bcc', recipient)}>
@@ -303,19 +328,19 @@ export const ComposeModal: React.FC = () => {
                 }}
                 onBlur={() => handleAddRecipient('bcc', bccInput)}
                 placeholder="Blind carbon copy"
-                className="flex-1 min-w-[120px] bg-transparent text-sm text-neutral-900 dark:text-white focus:outline-none"
+                className="flex-1 min-w-[120px] bg-transparent text-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none"
               />
             </div>
           )}
 
           {/* Subject field */}
-          <div className="px-4 py-2.5 border-b border-neutral-100 dark:border-[#2e2e2e]">
+          <div className="px-4 py-2.5 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/30">
             <input
               type="text"
               value={data.subject}
               onChange={(e) => setComposeData({ ...data, subject: e.target.value })}
               placeholder="Subject"
-              className="w-full bg-transparent text-sm font-medium text-neutral-900 dark:text-white focus:outline-none"
+              className="w-full bg-transparent text-sm font-semibold text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none"
             />
           </div>
 
@@ -325,31 +350,28 @@ export const ComposeModal: React.FC = () => {
               value={data.body}
               onChange={(e) => setComposeData({ ...data, body: e.target.value })}
               placeholder="Compose email"
-              className="w-full h-full bg-transparent resize-none text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none leading-relaxed"
+              className="w-full h-full bg-transparent resize-none text-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none leading-relaxed"
             />
           </div>
 
           {/* Desktop Bottom Toolbar */}
-          <div className="hidden sm:flex px-4 py-2.5 border-t border-neutral-200 dark:border-[#333333] items-center justify-between bg-neutral-50/60 dark:bg-[#262626]">
-            <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-xl overflow-hidden shadow-sm shadow-[#0494f4]/20">
-                <button
-                  type="button"
-                  onClick={() => handleSend()}
-                  disabled={isSending}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-[#0494f4] hover:bg-[#0382d6] text-white text-xs font-bold transition-colors disabled:opacity-50"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Send</span>
-                </button>
-              </div>
-            </div>
+          <div className="hidden sm:flex px-4 py-3 border-t border-light-outline-variant/40 dark:border-dark-outline-variant/30 items-center justify-between bg-light-surface-container-low dark:bg-dark-surface-container-low">
+            <button
+              type="button"
+              onClick={() => void handleSend()}
+              disabled={isSending}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-card-mint text-on-card-mint text-xs font-bold hover:opacity-95 transition-opacity disabled:opacity-50 cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>{isSending ? 'Sending…' : 'Send'}</span>
+            </button>
 
             <button
               type="button"
               onClick={discardCompose}
-              className="p-2 rounded-lg hover:bg-neutral-200 dark:hover:bg-[#383838] text-neutral-500"
+              className="w-9 h-9 rounded-full flex items-center justify-center bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high text-rose-600 dark:text-card-rose cursor-pointer"
               title="Discard draft"
+              aria-label="Discard draft"
             >
               <Trash2 className="w-4 h-4" />
             </button>

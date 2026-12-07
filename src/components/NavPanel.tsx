@@ -10,6 +10,7 @@
 import React from 'react';
 import {
   Archive,
+  AtSign,
   ChevronLeft,
   ChevronRight,
   FileText,
@@ -25,20 +26,26 @@ import {
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
 import type { EmailFolder } from '../types/email';
-import { RailItem, DockTile } from './RailBits';
+import { RailItem, DockTile, ScallopBadge, ScallopWatermark } from './RailBits';
 
-export const FOLDERS: Array<{ id: EmailFolder; label: string; icon: RailItem['icon'] }> = [
-  { id: 'inbox', label: 'Inbox', icon: Inbox },
-  { id: 'starred', label: 'Starred', icon: Star },
-  { id: 'sent', label: 'Sent', icon: Send },
-  { id: 'drafts', label: 'Drafts', icon: FileText },
-  { id: 'archive', label: 'Archive', icon: Archive },
-  { id: 'trash', label: 'Trash', icon: Trash2 },
+export const FOLDERS: Array<{
+  id: EmailFolder;
+  label: string;
+  icon: RailItem['icon'];
+  accentClass: string;
+}> = [
+  { id: 'inbox', label: 'Inbox', icon: Inbox, accentClass: 'text-light-primary dark:text-card-mint' },
+  { id: 'starred', label: 'Starred', icon: Star, accentClass: 'text-amber-600 dark:text-card-peach' },
+  { id: 'sent', label: 'Sent', icon: Send, accentClass: 'text-blue-700 dark:text-card-blue' },
+  { id: 'drafts', label: 'Drafts', icon: FileText, accentClass: 'text-purple-700 dark:text-card-purple' },
+  { id: 'archive', label: 'Archive', icon: Archive, accentClass: 'text-cyan-700 dark:text-card-cyan' },
+  { id: 'trash', label: 'Trash', icon: Trash2, accentClass: 'text-rose-700 dark:text-card-rose' },
 ];
 
-const BrandTile: React.FC = () => (
-  <span className="w-9 h-9 rounded-[10px] bg-[#0494f4] overflow-hidden flex items-center justify-center shrink-0 ring-1 ring-black/5 dark:ring-white/10">
-    <img src="/icon-192.png" alt="Bansify Mail" className="w-full h-full object-cover" />
+const BrandMark: React.FC = () => (
+  <span className="relative w-10 h-10 flex items-center justify-center shrink-0">
+    <ScallopBadge className="absolute inset-0 w-full h-full text-card-mint" />
+    <AtSign className="relative z-10 w-5 h-5 text-on-card-mint" strokeWidth={2.2} />
   </span>
 );
 
@@ -102,30 +109,29 @@ export const NavPanel: React.FC<NavPanelProps> = ({
         title={folder.label}
         aria-label={folder.label}
         aria-current={active ? 'page' : undefined}
-        className={`group relative flex items-center h-10 rounded-xl cursor-pointer ${
-          isOpen ? 'w-full' : 'w-10'
-        } ${active ? 'text-white' : 'text-zinc-900 dark:text-zinc-100'}`}
+        className={`group relative flex items-center rounded-full cursor-pointer transition-colors ${
+          isOpen ? 'w-full px-3.5 py-2.5 gap-3' : 'w-11 h-11 justify-center'
+        } ${
+          active
+            ? 'bg-light-primary-container dark:bg-dark-primary-container text-white shadow-sm'
+            : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface'
+        }`}
       >
-        <span
-          aria-hidden
-          className={`absolute inset-x-0 top-[2px] bottom-[2px] rounded-xl transition-colors ${
-            active
-              ? 'bg-[#0494f4] shadow-sm shadow-[#0494f4]/25'
-              : 'bg-transparent group-hover:bg-zinc-100 dark:bg-transparent dark:group-hover:bg-[#2a2a2a]'
-          }`}
+        <Icon
+          className={`w-[19px] h-[19px] shrink-0 ${active ? 'text-white' : folder.accentClass}`}
+          strokeWidth={1.9}
         />
-        <span className="relative w-10 h-10 flex items-center justify-center shrink-0">
-          <Icon className="w-[18px] h-[18px]" strokeWidth={1.75} />
-        </span>
         {isOpen && (
           <>
-            <span className={`relative ml-2 truncate text-[13px] ${active ? 'font-semibold' : 'font-medium'}`}>
+            <span className={`truncate text-[14px] ${active ? 'font-semibold' : 'font-medium'}`}>
               {folder.label}
             </span>
             {badge && (
               <span
-                className={`relative ml-auto mr-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                  active ? 'bg-white/25 text-white' : 'bg-white text-zinc-600 dark:bg-[#212121] dark:text-zinc-300'
+                className={`ml-auto text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                  active
+                    ? 'bg-card-mint text-on-card-mint'
+                    : 'bg-card-mint/80 text-on-card-mint'
                 }`}
               >
                 {badge > 99 ? '99+' : badge}
@@ -139,113 +145,117 @@ export const NavPanel: React.FC<NavPanelProps> = ({
 
   return (
     <div
-      className={`flex h-full flex-col overflow-hidden border-r border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#212121] ${
-        isOpen ? 'w-[260px]' : 'w-16'
+      className={`relative flex h-full flex-col justify-between overflow-hidden bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant/60 dark:border-dark-outline-variant/40 ${
+        variant === 'drawer'
+          ? 'w-80 max-w-[86vw] rounded-r-[24px] p-4 shadow-2xl'
+          : isOpen
+          ? 'w-[272px] p-3.5'
+          : 'w-[72px] py-3.5 px-2 items-center'
       }`}
     >
-      <div className={`flex items-center h-14 shrink-0 border-b border-zinc-200 dark:border-[#333333] ${isOpen ? 'gap-2.5 px-3' : 'justify-center px-0'}`}>
-        {isOpen ? (
-          <>
+      <ScallopWatermark className="-top-8 -right-10 w-44 h-44" />
+
+      <div className={`relative z-10 flex flex-col gap-4 flex-1 min-h-0 ${isOpen ? 'w-full' : 'items-center w-full'}`}>
+        {/* Brand Header */}
+        <div className={`flex items-center shrink-0 ${isOpen ? 'justify-between gap-2' : 'justify-center'}`}>
+          {isOpen ? (
+            <>
+              <button
+                type="button"
+                onClick={variant === 'drawer' ? onCloseDrawer : onToggleRail}
+                title="Collapse panel"
+                aria-label="Collapse panel"
+                className="flex items-center gap-2.5 rounded-full cursor-pointer text-left shrink-0"
+              >
+                <BrandMark />
+                <span className="text-[19px] font-bold tracking-tight text-light-on-surface dark:text-dark-on-surface">
+                  Bansify <span className="text-light-primary dark:text-card-mint">Mail</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => (variant === 'drawer' ? onCloseDrawer() : onToggleRail())}
+                title={variant === 'drawer' ? 'Close drawer' : 'Collapse'}
+                aria-label="Collapse panel"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer shrink-0"
+              >
+                {variant === 'drawer' ? (
+                  <X className="w-4 h-4" strokeWidth={2} />
+                ) : (
+                  <ChevronLeft className="w-4 h-4" strokeWidth={2} />
+                )}
+              </button>
+            </>
+          ) : (
             <button
               type="button"
               onClick={onToggleRail}
-              title="Collapse panel"
-              aria-label="Collapse panel"
-              className="rounded-[10px] cursor-pointer shrink-0"
+              title="Expand panel"
+              aria-label="Expand panel"
+              className="rounded-full cursor-pointer"
             >
-              <BrandTile />
+              <BrandMark />
             </button>
-            <span className="min-w-0 text-[16px] font-black tracking-tight leading-none truncate">
-              <span className="text-[#0494f4]">Bansify</span>{' '}
-              <span className="text-zinc-900 dark:text-zinc-100">Mail</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => (variant === 'drawer' ? onCloseDrawer() : onToggleRail())}
-              title="Collapse"
-              aria-label="Collapse panel"
-              className="ml-auto w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:bg-zinc-100 dark:hover:bg-[#333333] cursor-pointer shrink-0"
-            >
-              {variant === 'drawer' ? (
-                <X className="w-4 h-4" strokeWidth={1.75} />
-              ) : (
-                <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
-              )}
-            </button>
-          </>
-        ) : (
+          )}
+        </div>
+
+        {/* Primary Compose Pill */}
+        <div className={isOpen ? 'w-full' : 'flex justify-center'}>
           <button
             type="button"
-            onClick={onToggleRail}
-            title="Expand panel"
-            aria-label="Expand panel"
-            className="rounded-[10px] cursor-pointer"
-          >
-            <BrandTile />
-          </button>
-        )}
-      </div>
-
-      <div className={`pt-3 pb-2 ${isOpen ? 'px-3' : 'px-0 flex justify-center'}`}>
-        <button
-          type="button"
-          onClick={() => {
-            openCompose();
-            if (variant === 'drawer') onCloseDrawer();
-          }}
-          title="Compose"
-          className={`flex items-center justify-center gap-2 rounded-xl bg-[#0494f4] hover:bg-[#0382d6] text-white font-semibold transition ${
-            isOpen ? 'w-full h-10 text-[13px]' : 'w-10 h-10'
-          }`}
-        >
-          <PenTool className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          {isOpen && <span>Compose</span>}
-        </button>
-      </div>
-
-      <div className={`flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 ${isOpen ? 'px-3' : 'px-0 items-center'}`}>
-        {FOLDERS.map(folderRow)}
-        <button
-          type="button"
-          onClick={() => {
-            onOpenSettings();
-            if (variant === 'drawer') onCloseDrawer();
-          }}
-          title="Settings"
-          aria-label="Settings"
-          aria-current={isSettingsModalOpen ? 'page' : undefined}
-          className={`group relative flex items-center h-10 rounded-xl cursor-pointer ${
-            isOpen ? 'w-full' : 'w-10'
-          } ${isSettingsModalOpen ? 'text-white' : 'text-zinc-900 dark:text-zinc-100'}`}
-        >
-          <span
-            aria-hidden
-            className={`absolute inset-x-0 top-[2px] bottom-[2px] rounded-xl transition-colors ${
-              isSettingsModalOpen
-                ? 'bg-[#0494f4] shadow-sm shadow-[#0494f4]/25'
-                : 'bg-transparent group-hover:bg-zinc-100 dark:bg-transparent dark:group-hover:bg-[#2a2a2a]'
+            onClick={() => {
+              openCompose();
+              if (variant === 'drawer') onCloseDrawer();
+            }}
+            title="Compose"
+            className={`inline-flex items-center justify-center gap-2.5 rounded-full bg-card-mint text-on-card-mint font-semibold hover:opacity-95 transition-opacity cursor-pointer shadow-xs ${
+              isOpen ? 'w-full px-4 py-3 text-[14px]' : 'w-11 h-11'
             }`}
-          />
-          <span className="relative w-10 h-10 flex items-center justify-center shrink-0">
-            <Settings className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          </span>
-          {isOpen && (
-            <span className={`relative ml-2 truncate text-[13px] ${isSettingsModalOpen ? 'font-semibold' : 'font-medium'}`}>
-              Settings
-            </span>
-          )}
-        </button>
+          >
+            <PenTool className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+            {isOpen && <span>Compose</span>}
+          </button>
+        </div>
+
+        {/* Folder Navigation */}
+        <div className={`flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col gap-1 ${isOpen ? 'w-full' : 'items-center w-full'}`}>
+          {FOLDERS.map(folderRow)}
+          <button
+            type="button"
+            onClick={() => {
+              onOpenSettings();
+              if (variant === 'drawer') onCloseDrawer();
+            }}
+            title="Settings"
+            aria-label="Settings"
+            aria-current={isSettingsModalOpen ? 'page' : undefined}
+            className={`group relative flex items-center rounded-full cursor-pointer transition-colors ${
+              isOpen ? 'w-full px-3.5 py-2.5 gap-3' : 'w-11 h-11 justify-center'
+            } ${
+              isSettingsModalOpen
+                ? 'bg-light-primary-container dark:bg-dark-primary-container text-white shadow-sm'
+                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface'
+            }`}
+          >
+            <Settings className="w-[19px] h-[19px] shrink-0" strokeWidth={1.9} />
+            {isOpen && (
+              <span className={`truncate text-[14px] ${isSettingsModalOpen ? 'font-semibold' : 'font-medium'}`}>
+                Settings
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
-      <div className="shrink-0">
-        {/* Send quota: sits cleanly above the footer separator line. */}
+      {/* Bottom Quota & Account Card */}
+      <div className={`relative z-10 shrink-0 flex flex-col gap-2 pt-2 ${isOpen ? 'w-full' : 'items-center'}`}>
         {isOpen && (
-          <div className="px-3 py-2">
+          <div className="px-2 flex items-center justify-between">
             {sessionMetaStatus === 'loading' && (
               <div aria-hidden="true">
                 <div
                   data-testid="quota-skeleton"
-                  className="h-2.5 w-32 animate-pulse rounded-full bg-zinc-200 dark:bg-[#3a3a3a]"
+                  className="h-2.5 w-32 animate-pulse rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high"
                 />
               </div>
             )}
@@ -253,38 +263,34 @@ export const NavPanel: React.FC<NavPanelProps> = ({
               <button
                 type="button"
                 onClick={onRetryQuota}
-                className="text-left text-[11px] text-[#0494f4] hover:underline cursor-pointer"
+                className="text-left text-xs text-light-primary dark:text-dark-primary hover:underline cursor-pointer"
               >
                 Send limit unavailable — retry
               </button>
             )}
             {sessionMetaStatus === 'ready' && sendRemainingToday !== null && dailySendLimit !== null && (
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              <p className="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                 {sendRemainingToday} of {dailySendLimit} sends left today
               </p>
             )}
           </div>
         )}
 
-        <div className="h-px bg-zinc-200 dark:bg-[#333333]" />
-
         {!isOpen && (
-          <div className="flex justify-center pt-2">
-            <button
-              type="button"
-              onClick={onToggleRail}
-              title="Expand panel"
-              aria-label="Expand panel"
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:bg-zinc-100 dark:hover:bg-[#333333] cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onToggleRail}
+            title="Expand panel"
+            aria-label="Expand panel"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" strokeWidth={1.9} />
+          </button>
         )}
 
         <div
-          className={`group w-full flex items-center gap-2.5 py-2 hover:bg-zinc-50 dark:hover:bg-[#333333] ${
-            isOpen ? 'px-3' : 'justify-center px-0'
+          className={`flex items-center justify-between gap-2 rounded-[20px] bg-light-surface-container dark:bg-dark-surface-container ${
+            isOpen ? 'p-2.5 w-full' : 'p-1.5 justify-center'
           }`}
         >
           <button
@@ -293,11 +299,11 @@ export const NavPanel: React.FC<NavPanelProps> = ({
             title={`${currentUser.email} — switch account`}
             aria-label={accountLabel}
             aria-haspopup="dialog"
-            className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1 text-left cursor-pointer ${
+            className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left cursor-pointer ${
               isOpen ? '' : 'justify-center'
             }`}
           >
-            <span className="w-9 h-9 rounded-full overflow-hidden bg-[#0494f4] text-white flex items-center justify-center text-xs font-bold shrink-0">
+            <span className="w-9 h-9 rounded-full overflow-hidden bg-light-primary-container dark:bg-dark-primary-container text-white flex items-center justify-center text-xs font-bold shrink-0">
               {currentUser.avatarUrl ? (
                 <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover" />
               ) : (
@@ -305,13 +311,15 @@ export const NavPanel: React.FC<NavPanelProps> = ({
               )}
             </span>
             {isOpen && (
-              <span className="min-w-0 text-left">
+              <span className="min-w-0 flex flex-col text-left">
                 {currentUser.name && (
-                  <span className="block text-[13px] font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                  <span className="text-[13px] font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
                     {currentUser.name}
                   </span>
                 )}
-                <span className="block text-[11px] text-zinc-500 truncate">{currentUser.email}</span>
+                <span className="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                  {currentUser.email}
+                </span>
               </span>
             )}
           </button>
@@ -321,9 +329,9 @@ export const NavPanel: React.FC<NavPanelProps> = ({
               onClick={onToggleTheme}
               title={isDark ? 'Switch to light' : 'Switch to dark'}
               aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="ml-auto w-8 h-8 rounded-lg flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-[#333333] cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface shrink-0 transition-colors cursor-pointer"
             >
-              {isDark ? <Sun className="w-4 h-4" strokeWidth={1.75} /> : <Moon className="w-4 h-4" strokeWidth={1.75} />}
+              {isDark ? <Sun className="w-4 h-4" strokeWidth={1.9} /> : <Moon className="w-4 h-4" strokeWidth={1.9} />}
             </button>
           )}
         </div>

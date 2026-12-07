@@ -6,6 +6,10 @@ same format as the main file. The oldest sessions live in `docs/TASK_ARCHIVE_OLD
 Entries are moved here when `TASK.md` reaches its 500-line budget.
 
 
+## 2026-10-20 — Account switcher built on the Mail side (Google flow), tested end to end
+
+**Owner request:** build the Mail side in parallel with Google's flow: one profile section, every signed-in account, a ~1 second switch on tap. Added `worker/src/accounts.ts` (`/api/mail/accounts`, `/switch`, `/signout`, `/add`) and frontend switcher state in `MailContext` + `AccountSheet`.
+
 ## 2026-10-20 — Multi-account switcher: plan + Accounts-side prompt (docs only, no code)
 
 **Owner request:** a Google-style account section — every signed-in Bansify account in one

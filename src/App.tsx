@@ -139,16 +139,18 @@ const MainLayout: React.FC = () => {
           </div>
         ) : splitView === 'vertical' ? (
           <div className="flex h-full w-full min-w-0 flex-1 overflow-hidden">
-            <div className="h-full w-1/2 min-w-0 overflow-hidden border-r border-zinc-200 dark:border-[#333333]">
+            <div className="h-full w-1/2 min-w-0 overflow-hidden border-r border-light-outline-variant/50 dark:border-dark-outline-variant/40">
               <EmailList />
             </div>
             <div className="h-full w-1/2 min-w-0 overflow-hidden">
               {selectedEmailId ? (
                 <EmailDetail />
               ) : (
-                <div className="flex h-full select-none flex-col items-center justify-center gap-2 p-6 text-center text-zinc-400">
-                  <p className="text-sm font-semibold">Select an email to read</p>
-                  <p className="text-xs text-zinc-500">The reading pane stays on the right.</p>
+                <div className="flex h-full select-none flex-col items-center justify-center gap-2 p-6 text-center text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <p className="text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
+                    Select an email to read
+                  </p>
+                  <p className="text-xs">The reading pane stays on the right.</p>
                 </div>
               )}
             </div>
@@ -170,26 +172,26 @@ const MainLayout: React.FC = () => {
 
 /** Full-screen message used while we check the session or when it fails. */
 const Screen: React.FC<{ title: string; detail?: string; onRetry?: () => void }> = ({ title, detail, onRetry }) => (
-  <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-white p-6 text-center text-neutral-700 dark:bg-[#212121] dark:text-neutral-200">
-    <span className="w-20 h-20 rounded-[22px] bg-[#0494f4] overflow-hidden flex items-center justify-center shadow-lg shadow-[#0494f4]/25">
+  <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-light-surface p-6 text-center text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface">
+    <span className="w-20 h-20 rounded-[24px] bg-card-mint overflow-hidden flex items-center justify-center shadow-lg">
       <img src="/icon-192.png" alt="Bansify Mail" className="w-full h-full object-cover" />
     </span>
-    <p className="text-[19px] font-black tracking-tight">
-      <span className="text-[#0494f4]">Bansify</span>{' '}
-      <span className="text-neutral-900 dark:text-white">Mail</span>
+    <p className="text-[20px] font-bold tracking-tight">
+      <span className="text-light-on-surface dark:text-dark-on-surface">Bansify</span>{' '}
+      <span className="text-light-primary dark:text-card-mint">Mail</span>
     </p>
-    <p className="text-base font-semibold -mt-2">{title}</p>
+    <p className="text-base font-semibold -mt-1">{title}</p>
     {/* Gmail-style indeterminate line while the account is checked */}
     {!onRetry && (
-      <div className="mt-1 h-[3px] w-40 overflow-hidden rounded-full bg-neutral-200 dark:bg-[#333333]">
-        <div className="h-full w-1/3 animate-[loading_1.2s_ease-in-out_infinite] rounded-full bg-[#0494f4]" />
+      <div className="mt-1 h-[3px] w-40 overflow-hidden rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest">
+        <div className="h-full w-1/3 animate-[loading_1.2s_ease-in-out_infinite] rounded-full bg-light-primary dark:bg-card-mint" />
       </div>
     )}
-    {detail && <p className="max-w-md text-sm text-neutral-500">{detail}</p>}
+    {detail && <p className="max-w-md text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{detail}</p>}
     {onRetry && (
       <button
         onClick={onRetry}
-        className="mt-2 rounded-full bg-[#0494f4] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0382d6]"
+        className="mt-2 rounded-full bg-card-mint px-5 py-2.5 text-sm font-semibold text-on-card-mint transition-opacity hover:opacity-95 cursor-pointer"
       >
         Try again
       </button>
