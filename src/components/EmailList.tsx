@@ -1,35 +1,16 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   CheckSquare,
-  Square,
-  MinusSquare,
-  RefreshCw,
-  Trash2,
-  Mail,
-  MailOpen,
   Star,
   Paperclip,
   Inbox,
-  Columns,
-  X,
   AlertTriangle,
-  Archive,
   PenTool,
-  ChevronDown,
 } from 'lucide-react';
-import { useMail, toComposeData, toEmailMessage } from '../context/MailContext';
-import { mailApi, ApiError } from '../services/mailApi';
+import { useMail } from '../context/MailContext';
 import { EmailMessage } from '../types/email';
 import { avatarPalette, groupedRowRadius, ScallopBadge, ScallopWatermark } from './RailBits';
-
-const FOLDER_TITLES: Record<string, string> = {
-  inbox: 'Inbox',
-  starred: 'Starred',
-  sent: 'Sent',
-  drafts: 'Drafts',
-  archive: 'Archive',
-  trash: 'Trash',
-};
+import { EmailListToolbar, FOLDER_TITLES } from './EmailListToolbar';
 
 function initialOf(name: string): string {
   const ch = name.trim().charAt(0);
@@ -48,194 +29,36 @@ export const EmailList: React.FC = () => {
     currentFolder,
     selectedIds,
     toggleSelectId,
-    selectAllIds,
-    clearSelection,
     toggleStar,
-    markAsRead,
-    deleteEmails,
-    archiveEmails,
+    emptyTrash,
+    openDraft,
     selectedEmailId,
     setSelectedEmailId,
     refreshEmails,
-    splitView,
-    setSplitView,
     openCompose,
-    showToast,
+    searchQuery,
+    searchFilter,
   } = useMail();
 
-  const [isSelectMenuOpen, setIsSelectMenuOpen] = useState(false);
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    Boolean(searchFilter.unreadOnly) ||
+    Boolean(searchFilter.starredOnly) ||
+    Boolean(searchFilter.hasAttachment);
 
-  const allFilteredIds = filteredEmails.map((e) => e.id);
-  const allSelected = allFilteredIds.length > 0 && allFilteredIds.every((id) => selectedIds.includes(id));
-  const someSelected = selectedIds.length > 0 && !allSelected;
-  const anySelected = selectedIds.length > 0;
-
-  const handleSelectDropdown = (type: 'all' | 'none' | 'read' | 'unread' | 'starred' | 'unstarred') => {
-    setIsSelectMenuOpen(false);
-    if (type === 'all') selectAllIds(allFilteredIds);
-    else if (type === 'none') clearSelection();
-    else if (type === 'read') selectAllIds(filteredEmails.filter((e) => e.isRead).map((e) => e.id));
-    else if (type === 'unread') selectAllIds(filteredEmails.filter((e) => !e.isRead).map((e) => e.id));
-    else if (type === 'starred') selectAllIds(filteredEmails.filter((e) => e.isStarred).map((e) => e.id));
-    else if (type === 'unstarred') selectAllIds(filteredEmails.filter((e) => !e.isStarred).map((e) => e.id));
-  };
-
-  const handleToggleSelectAllCheckbox = () => {
-    if (allSelected || someSelected) clearSelection();
-    else selectAllIds(allFilteredIds);
-  };
-
-  const handleRowClick = async (email: EmailMessage) => {
+  const handleRowClick = (email: EmailMessage) => {
     if (currentFolder === 'drafts') {
-      try {
-        const { message } = await mailApi.getMessage(email.id);
-        openCompose(toComposeData(toEmailMessage(message)));
-      } catch (err) {
-        showToast(err instanceof ApiError ? err.message : 'Could not open the draft.');
-      }
+      void openDraft(email.id);
       return;
     }
     setSelectedEmailId(email.id);
   };
 
-  const trashLabel = currentFolder === 'trash' ? 'Delete forever' : 'Move to Trash';
+  const isTrash = currentFolder === 'trash';
 
   return (
     <div className="relative flex-1 flex flex-col h-full bg-light-surface dark:bg-dark-surface overflow-hidden select-none">
-      {/* Toolbar: selection bar when something is selected, otherwise the normal bar */}
-      {anySelected ? (
-        <div className="mx-4 sm:mx-5 mt-2 mb-1 h-12 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-white px-3.5 flex items-center justify-between shrink-0 shadow-sm">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={clearSelection}
-              className="p-1.5 rounded-full hover:bg-white/15 text-white cursor-pointer"
-              aria-label="Clear selection"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <span className="text-sm font-semibold tabular-nums">{selectedIds.length} selected</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => markAsRead(selectedIds, true)}
-              className="p-2 rounded-full hover:bg-white/15 text-white cursor-pointer"
-              title="Mark as read"
-              aria-label="Mark as read"
-            >
-              <MailOpen className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => markAsRead(selectedIds, false)}
-              className="p-2 rounded-full hover:bg-white/15 text-white cursor-pointer"
-              title="Mark as unread"
-              aria-label="Mark as unread"
-            >
-              <Mail className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => archiveEmails(selectedIds)}
-              className="p-2 rounded-full hover:bg-white/15 text-white cursor-pointer"
-              title="Archive"
-              aria-label="Archive"
-            >
-              <Archive className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => deleteEmails(selectedIds)}
-              className="p-2 rounded-full hover:bg-white/15 text-card-rose cursor-pointer"
-              title={trashLabel}
-              aria-label={trashLabel}
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="px-4 sm:px-5 pt-2 pb-2 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2 relative">
-            <div className="inline-flex items-center rounded-full bg-light-surface-container dark:bg-dark-surface-container px-2 py-1">
-              <button
-                onClick={handleToggleSelectAllCheckbox}
-                className="p-1 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer disabled:opacity-40"
-                aria-label="Select all"
-                title="Select all"
-                disabled={filteredEmails.length === 0}
-              >
-                {allSelected ? (
-                  <CheckSquare className="w-4 h-4 text-light-primary dark:text-card-mint" />
-                ) : someSelected ? (
-                  <MinusSquare className="w-4 h-4 text-light-primary dark:text-card-mint" />
-                ) : (
-                  <Square className="w-4 h-4" />
-                )}
-              </button>
-              <button
-                onClick={() => setIsSelectMenuOpen(!isSelectMenuOpen)}
-                className="p-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
-                aria-label="Selection options"
-              >
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {isSelectMenuOpen && (
-              <div className="absolute top-10 left-0 w-44 bg-light-surface-bright dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant rounded-2xl shadow-xl py-1.5 z-30 text-xs">
-                {(
-                  [
-                    ['all', 'All'],
-                    ['none', 'None'],
-                    ['read', 'Read'],
-                    ['unread', 'Unread'],
-                    ['starred', 'Starred'],
-                    ['unstarred', 'Unstarred'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    onClick={() => handleSelectDropdown(key)}
-                    className="w-full text-left px-3.5 py-2 hover:bg-light-surface-container dark:hover:bg-dark-surface-container-highest text-light-on-surface dark:text-dark-on-surface font-medium"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <h1 className="text-[22px] font-bold tracking-tight text-light-on-surface dark:text-dark-on-surface capitalize ml-1">
-              {FOLDER_TITLES[currentFolder] ?? currentFolder}
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-card-mint text-on-card-mint font-mono text-xs font-semibold tabular-nums">
-              {filteredEmails.length}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setSplitView(splitView === 'vertical' ? 'none' : 'vertical')}
-              className={`hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full transition-colors cursor-pointer ${
-                splitView === 'vertical'
-                  ? 'bg-light-primary-container text-white dark:bg-dark-primary-container'
-                  : 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-              }`}
-              title="Toggle vertical reading pane"
-              aria-label="Toggle vertical reading pane"
-            >
-              <Columns className="w-4 h-4" />
-            </button>
-
-            <button
-              onClick={refreshEmails}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer"
-              title="Refresh"
-              aria-label="Refresh"
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${isLoadingEmails ? 'animate-spin text-light-primary dark:text-card-mint' : ''}`}
-              />
-            </button>
-          </div>
-        </div>
-      )}
+      <EmailListToolbar />
 
       {/* Thin bar while a cached list revalidates */}
       <div
@@ -245,8 +68,24 @@ export const EmailList: React.FC = () => {
         aria-hidden="true"
       />
 
+      {/* Trash Banner with Empty Trash action */}
+      {isTrash && filteredEmails.length > 0 && (
+        <div className="mx-3.5 sm:mx-5 mt-1 mb-1.5 px-3.5 py-2 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2 text-xs shrink-0">
+          <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Messages in Trash are automatically deleted after 30 days.
+          </span>
+          <button
+            type="button"
+            onClick={() => void emptyTrash()}
+            className="shrink-0 px-3 py-1 rounded-full bg-rose-500/15 text-rose-600 dark:text-card-rose font-semibold hover:opacity-90 cursor-pointer"
+          >
+            Empty Trash now
+          </button>
+        </div>
+      )}
+
       {/* Grouped Message List */}
-      <div className="flex-1 overflow-y-auto overscroll-contain no-scrollbar px-4 sm:px-5 pb-24 pt-1">
+      <div className="flex-1 overflow-y-auto overscroll-contain no-scrollbar px-3.5 sm:px-5 pb-24 pt-1">
         {emailsError ? (
           <div className="flex flex-col items-center justify-center py-20 px-4 text-center rounded-[20px] bg-light-surface-container dark:bg-dark-surface-container">
             <AlertTriangle className="w-8 h-8 text-amber-500 mb-3" />
@@ -257,6 +96,7 @@ export const EmailList: React.FC = () => {
               {emailsError}
             </p>
             <button
+              type="button"
               onClick={refreshEmails}
               className="px-5 py-2.5 rounded-full bg-card-mint text-on-card-mint text-xs font-semibold hover:opacity-95 cursor-pointer"
             >
@@ -292,10 +132,14 @@ export const EmailList: React.FC = () => {
               <Inbox className="relative z-10 w-7 h-7 text-on-card-mint" />
             </div>
             <h3 className="text-base font-bold text-light-on-surface dark:text-dark-on-surface mb-1">
-              Nothing in {FOLDER_TITLES[currentFolder] ?? currentFolder} yet
+              {hasActiveFilters
+                ? 'No matching conversations'
+                : `Nothing in ${FOLDER_TITLES[currentFolder] ?? currentFolder} yet`}
             </h3>
             <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-sm">
-              {currentFolder === 'inbox'
+              {hasActiveFilters
+                ? 'Try clearing your search or unread filter to see all messages.'
+                : currentFolder === 'inbox'
                 ? 'Mail sent to your Bansify address will show up here.'
                 : 'Nothing to show here yet.'}
             </p>
@@ -428,6 +272,7 @@ export const EmailList: React.FC = () => {
             {hasMore && (
               <div className="flex justify-center pt-4 pb-2">
                 <button
+                  type="button"
                   onClick={loadMore}
                   disabled={isLoadingEmails}
                   className="px-5 py-2.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-xs font-semibold text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high disabled:opacity-50 cursor-pointer"

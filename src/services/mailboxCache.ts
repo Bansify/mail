@@ -23,6 +23,8 @@ export interface CachedFolder {
 export interface AccountMailboxCache {
   folders: Map<EmailFolder, CachedFolder>;
   details: Map<string, EmailMessage>;
+  /** Message ID -> last ETag from GET /api/mail/messages/:id for 304 revalidation. */
+  etags: Map<string, string>;
   prefetching: Set<string>;
 }
 
@@ -32,7 +34,12 @@ const caches = new Map<string, AccountMailboxCache>();
 export function accountMailboxCache(key: string): AccountMailboxCache {
   let cache = caches.get(key);
   if (!cache) {
-    cache = { folders: new Map(), details: new Map(), prefetching: new Set() };
+    cache = {
+      folders: new Map(),
+      details: new Map(),
+      etags: new Map(),
+      prefetching: new Set(),
+    };
     caches.set(key, cache);
   }
   return cache;

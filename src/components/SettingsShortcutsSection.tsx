@@ -4,8 +4,10 @@ import { groupedRowRadius } from './RailBits';
 
 const SHORTCUTS: Array<{ keys: string; label: string; detail: string }> = [
   { keys: 'c', label: 'Compose new mail', detail: 'Open a blank message composer' },
+  { keys: 'e', label: 'Archive conversation', detail: 'Move open or selected conversation to Archive' },
   { keys: '#', label: 'Move to Trash', detail: 'Delete selected conversation (or delete forever in Trash)' },
   { keys: 's', label: 'Star / Unstar', detail: 'Toggle star on the open conversation' },
+  { keys: 'u', label: 'Mark as unread', detail: 'Mark open or selected conversations as unread' },
   { keys: '/', label: 'Focus search', detail: 'Jump directly to the mail search bar' },
   { keys: 'Shift + A', label: 'Switch account', detail: 'Open the Bansify account switcher sheet' },
   { keys: 'Esc', label: 'Close message', detail: 'Return from the open email to the list' },

@@ -167,13 +167,19 @@ interface ApiRequestInit {
   signal?: AbortSignal;
   /** Override the tab's account index (used by the deferred session call). */
   authuser?: number;
+  /** Extra request headers such as If-None-Match. */
+  headers?: Record<string, string>;
 }
 
 async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
   // Every call carries this tab's account index. That is what keeps /u/0 and
   // /u/1 independent: the Worker forwards it to Accounts, which resolves that
   // slot without touching the browser-wide active account.
-  const headers: Record<string, string> = { accept: 'application/json', ...authUserHeaders(init.authuser) };
+  const headers: Record<string, string> = {
+    accept: 'application/json',
+    ...authUserHeaders(init.authuser),
+    ...init.headers,
+  };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
 
   let res: Response;
@@ -225,7 +231,51 @@ export const mailApi = {
     return request<{ messages: ApiMessage[]; nextBefore: string | null }>(`/mail/messages?${qs.toString()}`);
   },
 
-  getMessage: (id: string) => request<{ message: ApiMessage }>(`/mail/messages/${encodeURIComponent(id)}`),
+  /**
+   * Fetches a single message detail. When `etag` is supplied, sends `If-None-Match`
+   * so the Worker can answer 304 without decompressing `body_gzip`.
+   */
+  getMessage: async (
+    id: string,
+    opts: { etag?: string } = {}
+  ): Promise<{ message: ApiMessage | null; etag?: string; notModified?: boolean }> => {
+    const headers: Record<string, string> = { accept: 'application/json', ...authUserHeaders() };
+    if (opts.etag) headers['if-none-match'] = opts.etag;
+
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}/mail/messages/${encodeURIComponent(id)}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers,
+      });
+    } catch {
+      throw new ApiError(0, 'network', 'Cannot reach Bansify Mail right now. Check your connection.');
+    }
+
+    if (res.status === 304) {
+      return { message: null, etag: res.headers.get('etag') ?? opts.etag, notModified: true };
+    }
+
+    const data = (await res.json().catch(() => null)) as
+      | (Record<string, unknown> & { message?: string | ApiMessage; error?: string; signinUrl?: string })
+      | null;
+
+    if (!res.ok) {
+      throw new ApiError(
+        res.status,
+        data?.error || 'error',
+        typeof data?.message === 'string' ? data.message : `Request failed (${res.status}).`,
+        data?.signinUrl
+      );
+    }
+
+    return {
+      message: (data as { message: ApiMessage }).message,
+      etag: res.headers.get('etag') ?? undefined,
+      notModified: false,
+    };
+  },
 
   patchMessage: (
     id: string,
@@ -241,6 +291,9 @@ export const mailApi = {
 
   deleteTrashed: (id: string) =>
     request<{ ok: true }>(`/mail/messages/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  /** Permanently purges all messages currently in Trash (`DELETE /api/mail/trash`). */
+  emptyTrash: () => request<{ ok: true; deleted: number }>('/mail/trash', { method: 'DELETE' }),
 
   saveDraft: (draft: ComposeData) =>
     request<{ message: ApiMessage }>('/mail/drafts', { method: 'POST', body: draft }),
@@ -270,10 +323,6 @@ export const mailApi = {
 
   /**
    * Accounts' re-auth link for one slot (used when a switch returns 409).
-   *
-   * `accountsWebOrigin` comes from the session payload, so the browser never
-   * guesses an Accounts host. If it is missing, the caller uses the Worker's
-   * own `reauthUrl`, which is built from the deployment config.
    */
   reauthUrl: (accountsWebOrigin: string, authuser: number, username?: string) => {
     const qs = new URLSearchParams({ login: '1', authuser: String(authuser), next: `/u/${authuser}/` });

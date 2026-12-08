@@ -16,10 +16,17 @@ interface UseComposeOptions {
   showToast: (message: string) => void;
   currentFolder: EmailFolder;
   loadFolder: (folder: EmailFolder, opts?: { force?: boolean }) => Promise<void>;
+  invalidateFolders: (folders: EmailFolder[]) => void;
   setSendRemainingToday: (value: number | null) => void;
 }
 
-export function useCompose({ showToast, currentFolder, loadFolder, setSendRemainingToday }: UseComposeOptions) {
+export function useCompose({
+  showToast,
+  currentFolder,
+  loadFolder,
+  invalidateFolders,
+  setSendRemainingToday,
+}: UseComposeOptions) {
   const [composeState, setComposeState] = useState<ComposeState>({
     isOpen: false,
     isMinimized: false,
@@ -90,6 +97,7 @@ export function useCompose({ showToast, currentFolder, loadFolder, setSendRemain
         });
         setSendRemainingToday(res.remainingToday);
         closeCompose();
+        invalidateFolders(['sent', 'drafts']);
         showToast('Message sent');
         if (currentFolder === 'sent' || currentFolder === 'drafts') void loadFolder(currentFolder);
         return true;
@@ -98,7 +106,7 @@ export function useCompose({ showToast, currentFolder, loadFolder, setSendRemain
         return false;
       }
     },
-    [closeCompose, currentFolder, loadFolder, setSendRemainingToday, showToast]
+    [closeCompose, currentFolder, invalidateFolders, loadFolder, setSendRemainingToday, showToast]
   );
 
   /**
@@ -126,6 +134,7 @@ export function useCompose({ showToast, currentFolder, loadFolder, setSendRemain
             const id = draftIdRef.current;
             draftIdRef.current = null;
             await mailApi.deleteDraft(id).catch(() => undefined);
+            invalidateFolders(['drafts']);
           }
           lastDraftKeyRef.current = key;
           continue;
@@ -135,6 +144,7 @@ export function useCompose({ showToast, currentFolder, loadFolder, setSendRemain
           const { message } = await mailApi.saveDraft({ ...data, id: data.id ?? draftIdRef.current ?? undefined });
           draftIdRef.current = message.id;
           lastDraftKeyRef.current = key;
+          invalidateFolders(['drafts']);
           setComposeState((prev) => (prev.isOpen ? { ...prev, data: { ...prev.data, id: message.id } } : prev));
         } catch (err) {
           // Keep the text in the compose window. Show the error once.
@@ -144,7 +154,7 @@ export function useCompose({ showToast, currentFolder, loadFolder, setSendRemain
     } finally {
       draftFlushingRef.current = false;
     }
-  }, [showToast]);
+  }, [invalidateFolders, showToast]);
 
   const saveDraft = useCallback(
     (data: ComposeData) => {
@@ -160,9 +170,10 @@ export function useCompose({ showToast, currentFolder, loadFolder, setSendRemain
     closeCompose();
     if (id) {
       mailApi.deleteDraft(id).catch(() => undefined);
+      invalidateFolders(['drafts']);
       if (currentFolder === 'drafts') void loadFolder('drafts');
     }
-  }, [closeCompose, currentFolder, loadFolder]);
+  }, [closeCompose, currentFolder, invalidateFolders, loadFolder]);
 
   return {
     composeState,

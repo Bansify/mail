@@ -1,4 +1,5 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 import { MailProvider, useMail } from './context/MailContext';
 import { MailShell } from './components/MailShell';
 import { EmailList } from './components/EmailList';
@@ -27,6 +28,8 @@ const MainLayout: React.FC = () => {
     splitView,
     openCompose,
     deleteEmails,
+    archiveEmails,
+    markAsRead,
     toggleStar,
     selectedIds,
     composeState,
@@ -73,11 +76,10 @@ const MainLayout: React.FC = () => {
     document.title = unreadInboxCount > 0 ? `(${unreadInboxCount}) Bansify Mail` : 'Bansify Mail';
   }, [unreadInboxCount]);
 
-  // Keyboard shortcuts: 'c' compose, '#' move to Trash (or delete forever in Trash),
-  // 's' star, Esc close, '/' focus search.
+  // Keyboard shortcuts: 'c' compose, 'e' archive, '#' move to Trash,
+  // 's' star, 'u' mark unread, Esc close, '/' focus search.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger while the user is typing or a dialog is open.
       const target = e.target as HTMLElement;
       if (
         target.tagName === 'INPUT' ||
@@ -93,6 +95,16 @@ const MainLayout: React.FC = () => {
       if (e.key === 'c' || e.key === 'C') {
         e.preventDefault();
         openCompose();
+      } else if (e.key === 'e' || e.key === 'E') {
+        if (currentFolder !== 'archive' && currentFolder !== 'trash') {
+          if (selectedEmailId) {
+            e.preventDefault();
+            archiveEmails([selectedEmailId]);
+          } else if (selectedIds.length > 0) {
+            e.preventDefault();
+            archiveEmails(selectedIds);
+          }
+        }
       } else if (e.key === '#') {
         if (selectedEmailId) {
           e.preventDefault();
@@ -105,6 +117,15 @@ const MainLayout: React.FC = () => {
         if (selectedEmailId) {
           e.preventDefault();
           toggleStar(selectedEmailId);
+        }
+      } else if (e.key === 'u' || e.key === 'U') {
+        if (selectedEmailId) {
+          e.preventDefault();
+          markAsRead([selectedEmailId], false);
+          setSelectedEmailId(null);
+        } else if (selectedIds.length > 0) {
+          e.preventDefault();
+          markAsRead(selectedIds, false);
         }
       } else if (e.key === 'Escape') {
         if (selectedEmailId) setSelectedEmailId(null);
@@ -124,8 +145,11 @@ const MainLayout: React.FC = () => {
     selectedIds,
     composeState.isOpen,
     isSettingsModalOpen,
+    currentFolder,
     openCompose,
     deleteEmails,
+    archiveEmails,
+    markAsRead,
     toggleStar,
     setSelectedEmailId,
   ]);
@@ -181,7 +205,6 @@ const Screen: React.FC<{ title: string; detail?: string; onRetry?: () => void }>
       <span className="text-light-primary dark:text-card-mint">Mail</span>
     </p>
     <p className="text-base font-semibold -mt-1">{title}</p>
-    {/* Gmail-style indeterminate line while the account is checked */}
     {!onRetry && (
       <div className="mt-1 h-[3px] w-40 overflow-hidden rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest">
         <div className="h-full w-1/3 animate-[loading_1.2s_ease-in-out_infinite] rounded-full bg-light-primary dark:bg-card-mint" />
@@ -200,19 +223,11 @@ const Screen: React.FC<{ title: string; detail?: string; onRetry?: () => void }>
 );
 
 export default function App() {
-  // Identity gate ONLY: nothing private renders until the Worker confirms the
-  // Accounts session, and that is the only thing the shell waits for.
   const { state, retry, refresh, applyAccount, epoch } = useSession();
 
-  // Unread badges and the send quota are decoration, so they load separately and
-  // after the shell. If they never arrive, the app still works: unknown stays
-  // null, the quota label hides and the sidebar offers a retry.
   const authuser = state.status === 'ready' ? state.info.authuser : 0;
   const meta = useSessionMeta(state.status === 'ready', authuser, epoch);
 
-  // Warm the shared account widget while the inbox paints, so the first avatar
-  // tap opens the sheet with no network wait. Quietly ignored if it fails: the
-  // sheet falls back to the in-app menu.
   const accountsWebOrigin = state.status === 'ready' ? state.info.accountsWebOrigin ?? '' : '';
   useEffect(() => {
     if (accountsWebOrigin) preloadAccountWidget(accountsWebOrigin);
@@ -225,10 +240,8 @@ export default function App() {
   }
 
   const { info } = state;
-  // A meta answer is only usable for the account this tab shows right now.
   const metaForThisAccount = meta.state.status === 'ready' && meta.state.authuser === info.authuser ? meta.state : null;
   const limits = metaForThisAccount?.limits ?? UNKNOWN_LIMITS;
-  // "ready" is only honest when the numbers belong to the account on screen.
   const metaStatus: 'loading' | 'ready' | 'error' = metaForThisAccount
     ? 'ready'
     : meta.state.status === 'error'
@@ -236,10 +249,6 @@ export default function App() {
       : 'loading';
   return (
     <MailProvider
-      // Keyed by account slot: switching remounts the provider, so no cached
-      // list, detail body or draft can leak across accounts. The mailbox cache
-      // itself is per slot (services/mailboxCache.ts), so the remount still
-      // paints that account's last inbox instantly.
       key={info.activeId ?? `u${info.authuser}`}
       user={info.user}
       sendRemainingToday={limits.sendRemainingToday}

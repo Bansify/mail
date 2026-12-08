@@ -19,9 +19,18 @@ export interface SearchFilterOptions {
   to: string;
   subject: string;
   hasAttachment: boolean;
+  unreadOnly?: boolean;
+  starredOnly?: boolean;
 }
 
-export const EMPTY_FILTER: SearchFilterOptions = { from: '', to: '', subject: '', hasAttachment: false };
+export const EMPTY_FILTER: SearchFilterOptions = {
+  from: '',
+  to: '',
+  subject: '',
+  hasAttachment: false,
+  unreadOnly: false,
+  starredOnly: false,
+};
 
 export interface ToastInfo {
   id: string;
@@ -75,9 +84,15 @@ export interface MailContextType {
 
   toggleStar: (id: string) => void;
   markAsRead: (ids: string[], isRead: boolean) => void;
-  /** In Inbox/Sent/Drafts: move to Trash. In Trash: delete forever. */
   archiveEmails: (ids: string[]) => void;
+  /** Moves archived or trashed messages back to Inbox. */
+  restoreEmails: (ids: string[]) => void;
+  /** In Inbox/Sent/Drafts/Archive: move to Trash. In Trash: delete forever. */
   deleteEmails: (ids: string[]) => void;
+  /** Permanently purges all messages in Trash. */
+  emptyTrash: () => Promise<void>;
+  /** Opens a draft using the detail cache + ETag revalidation. */
+  openDraft: (id: string) => Promise<void>;
 
   sendEmail: (data: ComposeData) => Promise<boolean>;
   saveDraft: (data: ComposeData) => void;

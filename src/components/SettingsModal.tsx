@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
 import type { RetentionLimit } from '../services/mailApi';
-import { ScallopBadge, ScallopWatermark } from './RailBits';
+import { ScallopBadge, ScallopWatermark, StarburstEmblem } from './RailBits';
 import { SettingsAboutSection } from './SettingsAboutSection';
 import { SettingsShortcutsSection } from './SettingsShortcutsSection';
 
@@ -91,69 +91,72 @@ export const SettingsModal: React.FC = () => {
   const showAbout = matches('about', 'bansify', 'privacy', 'security', 'version');
 
   return (
-    <div className="relative flex h-full w-full flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface overflow-hidden select-none">
+    <div className="relative h-full w-full overflow-y-auto overscroll-contain no-scrollbar bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface select-none">
       <ScallopWatermark className="-top-10 -right-12 w-56 h-56" />
 
-      {/* Expressive Bansify Settings Top Bar */}
-      <header className="relative z-10 px-4 sm:px-6 pt-3 pb-2 flex items-center gap-2.5 max-w-3xl w-full mx-auto shrink-0">
-        <button
-          type="button"
-          onClick={() => setIsSettingsModalOpen(false)}
-          aria-label="Back to mail"
-          title="Back to mail"
-          className="relative inline-flex items-center justify-center w-11 h-11 shrink-0 text-light-on-surface dark:text-dark-on-surface hover:opacity-85 transition-opacity cursor-pointer"
-        >
-          <ScallopBadge className="absolute inset-0 w-full h-full text-light-surface-container-high dark:text-dark-surface-container-high" />
-          <ArrowLeft className="relative z-10 w-5 h-5" strokeWidth={2} />
-        </button>
+      <div className="relative z-10 max-w-3xl w-full mx-auto px-3.5 sm:px-6 pt-3 pb-12 space-y-4">
+        {/* Expressive Bansify Settings Top Bar — scrolls naturally with the page */}
+        <header className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIsSettingsModalOpen(false)}
+            aria-label="Back to mail"
+            title="Back to mail"
+            className="relative inline-flex items-center justify-center w-13 h-13 shrink-0 text-light-on-surface dark:text-dark-on-surface hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            <ScallopBadge className="absolute inset-0 w-full h-full text-light-surface-container dark:text-dark-surface-container" />
+            <ArrowLeft className="relative z-10 w-5 h-5" strokeWidth={2.1} />
+          </button>
 
-        <div className="relative flex-1 min-w-0 h-12 px-5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between overflow-hidden">
-          <div className="flex items-baseline gap-2.5 min-w-0">
-            <h2 className="text-[19px] font-bold tracking-tight text-light-on-surface dark:text-dark-on-surface truncate">
-              Settings
-            </h2>
-            <span className="text-xs font-mono text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
-              Bansify Mail
-            </span>
+          <div className="relative flex-1 min-w-0 h-13 px-5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between overflow-hidden">
+            <div className="flex items-baseline gap-2.5 min-w-0">
+              <h2 className="text-[20px] font-bold tracking-tight text-light-on-surface dark:text-dark-on-surface truncate">
+                Settings
+              </h2>
+              <span className="text-xs font-mono text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                Bansify Mail
+              </span>
+            </div>
+            <StarburstEmblem className="w-8 h-8 text-light-surface-container-high dark:text-dark-surface-container-high opacity-85 shrink-0" />
           </div>
-          <ScallopBadge className="w-7 h-7 text-light-outline-variant dark:text-dark-outline-variant opacity-45 shrink-0" />
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="relative inline-flex items-center justify-center w-13 h-13 shrink-0 text-light-on-surface dark:text-dark-on-surface hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            <ScallopBadge className="absolute inset-0 w-full h-full text-light-surface-container dark:text-dark-surface-container" />
+            {theme === 'dark' ? (
+              <Sun className="relative z-10 w-5 h-5 text-card-peach" strokeWidth={2.1} />
+            ) : (
+              <Moon className="relative z-10 w-5 h-5 text-light-primary" strokeWidth={2.1} />
+            )}
+          </button>
+        </header>
+
+        {/* Search Settings Bar */}
+        <div className="relative flex items-center gap-2.5 h-13 pl-3 pr-3.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+          <span className="relative w-8 h-8 flex items-center justify-center shrink-0">
+            <ScallopBadge
+              bordered={false}
+              className="absolute inset-0 w-full h-full text-light-surface-container-high dark:text-dark-surface-container-high"
+            />
+            <Search className="relative z-10 w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant" />
+          </span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search settings..."
+            aria-label="Search settings"
+            className="flex-1 min-w-0 bg-transparent text-[15px] text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:outline-none"
+          />
+          <StarburstEmblem className="w-8 h-8 text-light-surface-container-high dark:text-dark-surface-container-high opacity-85 shrink-0" />
         </div>
 
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="relative inline-flex items-center justify-center w-11 h-11 shrink-0 text-light-on-surface dark:text-dark-on-surface hover:opacity-85 transition-opacity cursor-pointer"
-        >
-          <ScallopBadge className="absolute inset-0 w-full h-full text-light-surface-container-high dark:text-dark-surface-container-high" />
-          {theme === 'dark' ? (
-            <Sun className="relative z-10 w-5 h-5 text-card-peach" strokeWidth={2} />
-          ) : (
-            <Moon className="relative z-10 w-5 h-5 text-light-primary" strokeWidth={2} />
-          )}
-        </button>
-      </header>
-
-      {/* Scrollable Settings Content */}
-      <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain no-scrollbar px-4 sm:px-6 pb-12 pt-1">
-        <div className="max-w-3xl w-full mx-auto space-y-6">
-          {/* Search Settings Bar */}
-          <div className="relative flex items-center gap-3 px-3 py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/50 dark:border-dark-outline-variant/50 overflow-hidden">
-            <span className="relative w-8 h-8 flex items-center justify-center shrink-0">
-              <ScallopBadge className="absolute inset-0 w-full h-full text-light-surface-container-high dark:text-dark-surface-container-high" />
-              <Search className="relative z-10 w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant" />
-            </span>
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search settings..."
-              aria-label="Search settings"
-              className="flex-1 min-w-0 bg-transparent text-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:outline-none"
-            />
-            <ScallopBadge className="w-8 h-8 text-light-outline-variant dark:text-dark-outline-variant opacity-35 shrink-0" />
-          </div>
+        <div className="space-y-6 pt-1">
 
           {/* ACCOUNT SECTION */}
           {showAccount && (

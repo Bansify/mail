@@ -9,7 +9,6 @@
 
 import React from 'react';
 import { useMail } from '../context/MailContext';
-import { ScallopBadge } from './RailBits';
 
 export interface AccountAvatarButtonProps {
   variant: 'mobile' | 'desktop';
@@ -21,8 +20,8 @@ export interface AccountAvatarButtonProps {
 export const AccountAvatarButton: React.FC<AccountAvatarButtonProps> = ({ variant, compact = false, onOpen }) => {
   const { currentUser, accounts } = useMail();
 
-  const outerSize = compact ? 'h-10 w-10' : variant === 'mobile' ? 'h-9 w-9' : 'h-11 w-11';
-  const innerSize = compact ? 'h-7 w-7 text-xs' : variant === 'mobile' ? 'h-6 w-6 text-xs' : 'h-8 w-8 text-xs';
+  const outerSize = compact ? 'h-11 w-11' : variant === 'mobile' ? 'h-10 w-10' : 'h-11 w-11';
+  const innerSize = compact ? 'h-9 w-9 text-xs' : variant === 'mobile' ? 'h-8 w-8 text-xs' : 'h-9 w-9 text-xs';
   const label =
     accounts.length > 1 ? `Accounts (${accounts.length})` : variant === 'mobile' ? 'Account details' : 'User profile';
 
@@ -30,12 +29,11 @@ export const AccountAvatarButton: React.FC<AccountAvatarButtonProps> = ({ varian
     <button
       type="button"
       onClick={(event) => onOpen(event.currentTarget)}
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-90 cursor-pointer ${outerSize}`}
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant transition-transform active:scale-95 hover:opacity-90 cursor-pointer ${outerSize}`}
       aria-label={label}
       aria-haspopup="dialog"
       title={accounts.length > 1 ? 'Switch account (Shift+A)' : 'Account'}
     >
-      <ScallopBadge className="absolute inset-0 w-full h-full text-light-surface-container-high dark:text-dark-surface-container-high" />
       <span
         className={`relative z-10 ${innerSize} flex items-center justify-center overflow-hidden rounded-full bg-light-primary-container dark:bg-dark-primary-container font-bold tracking-tight text-white`}
       >
@@ -50,6 +48,14 @@ export const AccountAvatarButton: React.FC<AccountAvatarButtonProps> = ({ varian
           currentUser.avatarText
         )}
       </span>
+      {accounts.length > 1 && (
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-0.5 -right-0.5 z-20 min-w-[16px] h-4 px-1 rounded-full bg-card-mint text-on-card-mint font-mono text-[10px] font-bold flex items-center justify-center ring-2 ring-light-surface dark:ring-dark-surface tabular-nums"
+        >
+          +{accounts.length - 1}
+        </span>
+      )}
     </button>
   );
 };

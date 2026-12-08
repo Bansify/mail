@@ -6,15 +6,12 @@
 //   useMailboxSettings   storage + retention
 //   useAccountsSwitcher  the Google-style account list
 //   (this file)          theme, toast, view state, search, the context value
-//
-// Everything a component needs is still reached through `useMail()`; the split
-// exists so no single file has to hold all of it.
 // =============================================================================
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { EmailFolder, UserProfile } from '../types/email';
 import type { AccountSummary, SessionUser } from '../services/mailApi';
-import { initials, toComposeData, toEmailMessage } from './mailHelpers';
+import { errorText, initials, toComposeData, toEmailMessage } from './mailHelpers';
 import {
   EMPTY_FILTER,
   MailContext,
@@ -29,26 +26,17 @@ import { useAccountsSwitcher } from './useAccountsSwitcher';
 
 export const MailProvider: React.FC<{
   user: SessionUser;
-  /** Send quota from the deferred meta call; null while unknown. */
   sendRemainingToday: number | null;
   dailySendLimit: number | null;
-  /** Where the unread/quota strip stands. Never blocks the mailbox. */
   sessionMetaStatus: 'loading' | 'ready' | 'error';
   refreshSessionMeta: () => void;
   accountUrl: string;
-  /** Accounts web origin, so the client can load its shared account widget. */
   accountsWebOrigin?: string;
-  /** This tab's account index from /u/<n>/ (0..5). */
   authuser: number;
-  /** Accounts slot id for that index. */
   activeId: string | null;
-  /** Switcher list, already returned by identity. */
   accounts: AccountSummary[];
-  /** Badges from the deferred meta call; null until it answers. */
   unread: Record<string, number> | null;
-  /** Re-reads /api/session after the active account changed. */
   onSessionChanged: () => Promise<void>;
-  /** Paint a target account immediately (before the switch call answers). */
   onSwitchAccount: (account: AccountSummary, all: AccountSummary[], unread: Record<string, number>) => void;
   children: React.ReactNode;
 }> = ({
@@ -69,9 +57,6 @@ export const MailProvider: React.FC<{
 }) => {
   const [sendRemainingToday, setSendRemainingToday] = useState<number | null>(quotaFromMeta);
 
-  // The quota and the badges arrive after the shell, so this provider may mount
-  // with `null` and fill in later. Only a REAL change is applied, which keeps a
-  // locally decremented counter (right after a send) from being overwritten.
   useEffect(() => {
     if (quotaFromMeta !== null) setSendRemainingToday(quotaFromMeta);
   }, [quotaFromMeta]);
@@ -85,10 +70,8 @@ export const MailProvider: React.FC<{
   const [searchFilter, setSearchFilter] = useState<SearchFilterOptions>(EMPTY_FILTER);
   const [isSearchFilterOpen, setIsSearchFilterOpen] = useState(false);
 
-  // Theme: strictly light (#ffffff) or dark (#212121)
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
-      // The old key is still read once, so a rename cannot reset a preference.
       const saved = localStorage.getItem('bansify_mail_theme') ?? localStorage.getItem('gothwad_mail_theme');
       if (saved === 'dark' || saved === 'light') return saved;
       if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
@@ -132,15 +115,29 @@ export const MailProvider: React.FC<{
   const dismissToast = useCallback(() => setToast(null), []);
 
   // ----- The composed stores ------------------------------------------------
-  // The slot id scopes the mailbox cache: /u/0 and /u/1 never share a list.
   const mailbox = useMailbox({ showToast, accountKey: activeId ?? `u${authuser}` });
 
   const compose = useCompose({
     showToast,
     currentFolder: mailbox.currentFolder,
     loadFolder: mailbox.loadFolder,
+    invalidateFolders: mailbox.invalidateFolders,
     setSendRemainingToday,
   });
+
+  const openDraft = useCallback(
+    async (id: string) => {
+      try {
+        const detail = await mailbox.fetchAndCacheMessage(id);
+        if (detail) {
+          compose.openCompose(toComposeData(detail));
+        }
+      } catch (err) {
+        showToast(errorText(err));
+      }
+    },
+    [mailbox, compose, showToast]
+  );
 
   const settings = useMailboxSettings({
     isSettingsModalOpen,
@@ -149,11 +146,6 @@ export const MailProvider: React.FC<{
     showToast,
   });
 
-  /**
-   * Before switching, the open draft must be saved under the account that owns
-   * it: the fetch carries the CURRENT /u/<n>/ header, and only then does the URL
-   * change. A draft from account A can therefore never land in account B.
-   */
   const prepareForAccountSwitch = useCallback(async () => {
     if (!compose.composeState.isOpen) return;
     compose.saveDraft(compose.composeState.data);
@@ -173,22 +165,26 @@ export const MailProvider: React.FC<{
     initial: { activeId, authuser, accounts: initialAccounts, unread: initialUnread ?? {} },
   });
 
-  // Identity carried the account list; the deferred call brings the badges.
-  // They are merged into the switcher store so the widget and the fallback sheet
-  // show them without another accounts request.
   const applyUnread = accounts.applyUnread;
   useEffect(() => {
     if (initialUnread) applyUnread(initialUnread);
   }, [initialUnread, applyUnread]);
 
-  // ----- Search -------------------------------------------------------------
+  // If the user opened Mail directly on #sent or #starred, the Inbox folder has
+  // not been fetched yet (`mailbox.unreadInboxCount === -1`). Fall back to the
+  // deferred session meta unread count so the Inbox badge is accurate everywhere.
+  const effectiveUnreadInboxCount = useMemo(() => {
+    if (mailbox.unreadInboxCount >= 0) return mailbox.unreadInboxCount;
+    return accounts.accountUnread[user.username] ?? 0;
+  }, [mailbox.unreadInboxCount, accounts.accountUnread, user.username]);
+
+  // ----- Search & quick filters ---------------------------------------------
   const resetSearch = useCallback(() => {
     setSearchQuery('');
     setSearchFilter(EMPTY_FILTER);
     setIsSearchFilterOpen(false);
   }, []);
 
-  // Search runs on the list already loaded (fast, no extra API calls).
   const filteredEmails = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     const f = searchFilter;
@@ -206,6 +202,8 @@ export const MailProvider: React.FC<{
       if (f.to && !email.toRecipients.some((r) => r.toLowerCase().includes(f.to.toLowerCase()))) return false;
       if (f.subject && !email.subject.toLowerCase().includes(f.subject.toLowerCase())) return false;
       if (f.hasAttachment && email.attachments.length === 0) return false;
+      if (f.unreadOnly && email.isRead) return false;
+      if (f.starredOnly && !email.isStarred) return false;
       return true;
     });
   }, [mailbox.emails, searchQuery, searchFilter]);
@@ -230,7 +228,7 @@ export const MailProvider: React.FC<{
     emailsError: mailbox.emailsError,
     hasMore: mailbox.hasMore,
     isRefreshing: mailbox.isRefreshing,
-    unreadInboxCount: mailbox.unreadInboxCount,
+    unreadInboxCount: effectiveUnreadInboxCount,
     loadMore: mailbox.loadMore,
     refreshEmails: mailbox.refreshEmails,
     prefetchEmail: mailbox.prefetchEmail,
@@ -253,6 +251,9 @@ export const MailProvider: React.FC<{
     markAsRead: mailbox.markAsRead,
     deleteEmails: mailbox.deleteEmails,
     archiveEmails: mailbox.archiveEmails,
+    restoreEmails: mailbox.restoreEmails,
+    emptyTrash: mailbox.emptyTrash,
+    openDraft,
     sendEmail: compose.sendEmail,
     saveDraft: compose.saveDraft,
     composeState: compose.composeState,
@@ -312,7 +313,5 @@ export const useMail = (): MailContextType => {
   return context;
 };
 
-// Re-exported for EmailList: the compose "open a draft" flow and the optimistic
-// row it creates before the list refreshes.
 export { toComposeData, toEmailMessage };
 export type { EmailFolder };

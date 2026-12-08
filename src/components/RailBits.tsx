@@ -1,6 +1,6 @@
 // =============================================================================
 // Shared bits of the shell: the dock item type, app tile, expressive scalloped
-// SVG badges/watermarks, and deterministic pastel avatar palettes.
+// SVG badges/watermarks, pill wave decorations, and pastel avatar palettes.
 // =============================================================================
 
 import React, { useState } from 'react';
@@ -13,17 +13,72 @@ export interface RailItem {
   logoSrc?: string;
 }
 
-/** 16-petal soft scalloped badge path used across Bansify Mail and Browser. */
-export const SCALLOP_PATH =
-  'M50,4 C57,4 60,11 67,13 C74,15 80,10 85,17 C90,24 86,31 89,38 C92,45 97,47 96,54 C95,61 88,63 85,70 C82,77 86,83 80,88 C74,93 67,89 60,92 C53,95 51,98 44,96 C37,94 36,88 29,86 C22,84 16,88 11,82 C6,76 10,69 7,62 C4,55 2,52 4,45 C6,38 12,37 14,30 C16,23 11,17 18,12 C25,7 32,11 39,8 C46,5 43,4 50,4 Z';
+/**
+ * Symmetric 12-lobe wavy cookie badge path matching the Bansify Browser
+ * header buttons (Back / Menu / Help / Profile).
+ */
+export const SCALLOP_PATH = (() => {
+  const cx = 50;
+  const cy = 50;
+  const lobes = 12;
+  const rOuter = 46;
+  const rInner = 39.5;
+  const points = 120;
+  const parts: string[] = [];
+  for (let i = 0; i < points; i++) {
+    const theta = (i / points) * Math.PI * 2 - Math.PI / 2;
+    const wave = (Math.cos(lobes * theta) + 1) / 2;
+    const r = rInner + (rOuter - rInner) * wave;
+    const x = (cx + r * Math.cos(theta)).toFixed(2);
+    const y = (cy + r * Math.sin(theta)).toFixed(2);
+    parts.push(`${i === 0 ? 'M' : 'L'}${x},${y}`);
+  }
+  return `${parts.join(' ')} Z`;
+})();
 
-export const ScallopBadge: React.FC<{ className?: string; stroke?: boolean }> = ({ className = '', stroke = false }) => (
+/**
+ * 12-pointed starburst emblem used inside the right edge of header/search pills.
+ */
+export const STARBURST_PATH = (() => {
+  const cx = 50;
+  const cy = 50;
+  const spikes = 12;
+  const rOuter = 44;
+  const rInner = 31;
+  const parts: string[] = [];
+  for (let i = 0; i < spikes * 2; i++) {
+    const theta = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 === 0 ? rOuter : rInner;
+    const x = (cx + r * Math.cos(theta)).toFixed(2);
+    const y = (cy + r * Math.sin(theta)).toFixed(2);
+    parts.push(`${i === 0 ? 'M' : 'L'}${x},${y}`);
+  }
+  return `${parts.join(' ')} Z`;
+})();
+
+export const ScallopBadge: React.FC<{ className?: string; bordered?: boolean }> = ({
+  className = '',
+  bordered = true,
+}) => (
   <svg aria-hidden="true" viewBox="0 0 100 100" className={className}>
     <path
       fill="currentColor"
       d={SCALLOP_PATH}
-      stroke={stroke ? 'currentColor' : undefined}
-      strokeWidth={stroke ? '3' : undefined}
+      className={bordered ? 'stroke-light-outline-variant dark:stroke-dark-outline-variant' : undefined}
+      strokeWidth={bordered ? '3.2' : undefined}
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const StarburstEmblem: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => (
+  <svg aria-hidden="true" viewBox="0 0 100 100" className={className}>
+    <path
+      d={STARBURST_PATH}
+      fill="currentColor"
+      className="stroke-light-outline-variant dark:stroke-dark-outline-variant"
+      strokeWidth="3.5"
+      strokeLinejoin="round"
     />
   </svg>
 );
@@ -34,9 +89,15 @@ export const ScallopWatermark: React.FC<{ className?: string }> = ({
   <svg
     aria-hidden="true"
     viewBox="0 0 100 100"
-    className={`pointer-events-none absolute text-light-on-surface dark:text-dark-on-surface opacity-[0.045] ${className}`}
+    className={`pointer-events-none absolute text-light-on-surface dark:text-dark-on-surface opacity-[0.05] ${className}`}
   >
-    <path fill="currentColor" d={SCALLOP_PATH} />
+    <path
+      fill="currentColor"
+      d={STARBURST_PATH}
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    />
   </svg>
 );
 

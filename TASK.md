@@ -18,17 +18,17 @@ Updated every session. Newest first.
 
 **Verification:** `npm run check:sizes` (118 files), `npm run lint`, `npm run build`, and `npm test` pass on 2026-12-07. The full UI suite ran with `npm run preview:api` active. Production deployment was not checked. `npm audit fix` plus a scoped `workbox-build` → patched `glob` 14 override cleared the dependency findings; `npm audit` reports zero vulnerabilities.
 
-## 2026-12-07 — Expressive Bansify UI redesign across Inbox, Drawer, Reader, Compose, and Settings
+## 2026-12-07 — Expressive Bansify UI redesign, ETag/304 cache synchronization, and Reader improvements
 
-**Owner request:** adopt the expressive Bansify Mail UI (scalloped badge motifs, grouped message cards, pastel avatar tiles, mint Compose and Reply pills, and the Bansify Browser-style Settings screen) while keeping every production Cloudflare Worker, D1, multi-account, and security contract untouched.
+**Owner request:** adopt the expressive Bansify Mail UI, make the profile button a clean circular avatar without a flower wrapper, improve the inside email reader UI and top action bar after the Back button, tighten mail caching, and find and fix 15+ issues across the app.
 
 **What changed**
 
-- `src/index.css` & `src/components/RailBits.tsx`: added `@custom-variant dark` and the expressive light/dark surface tokens (`#F7F5FA` / `#121118`, container tiers, primary indigo `#4B46C8` / `#C2C0FF`, and the 6 pastel card palettes: blue, purple, cyan, peach, mint, rose), plus `ScallopBadge`, `ScallopWatermark`, deterministic `avatarPalette()`, and `groupedRowRadius()`.
-- `src/components/MailShell.tsx`, `src/components/NavPanel.tsx`, `src/components/AccountAvatarButton.tsx`: updated the shell header, left navigation rail, and mobile drawer to use scalloped icon backplates, mint Compose pill, colored folder icons, mint unread badges, and the bottom quota + account switcher card. Preserved the 3-slot mobile header contract (`[hamburger] [search] [dock avatar]`) and zero bottom `<nav>` elements.
-- `src/components/EmailList.tsx`: redesigned the message list into grouped segmented cards (`20px` outer corners, `4px` inner corners, `2px` gap) with pastel circular avatar checkboxes, mint unread dots and timestamps, count pill in the toolbar, and the floating mobile Compose pill.
-- `src/components/EmailDetail.tsx` & `src/components/ComposeModal.tsx`: added the scalloped back button, circular action pills, rounded sender card, bright readable body card (keeping the sandboxed CSP `iframe` untouched), and the bottom mint Reply / surface Forward pill bar.
-- `src/components/SettingsModal.tsx`: adopted the Bansify Browser settings layout — scalloped back and theme buttons framing the pill header, live settings search bar, Account hero card with Sync usage / Sign out actions, and grouped pastel-icon rows for Mailbox Storage & Email Retention (`role="radio"` options preserved), Appearance & Display, Keyboard Shortcuts, and Privacy & About.
+- `src/components/AccountAvatarButton.tsx`: rendered as a clean circular profile avatar button (no scalloped flower backplate) with a multi-account count pill (`+n`) while keeping the mobile header and desktop dock avatar `className` identical.
+- `src/components/EmailDetail.tsx`: redesigned the top bar after the Back button with individual 44px circular action buttons (`Move to Inbox` in Archive/Trash, `Archive`, `Mark unread`, `Star`, `Print`, `Delete`), added an expandable recipient/security envelope card (`to me ▾` showing `From`, `To`, `Cc`, `Date`, TLS badge, and quick reply), accurate adaptive height for HTML emails plus dark-mode-ready plain-text rendering, and bottom `Reply` / `Reply all` / `Forward` pills with full-composer pop-out.
+- `src/services/mailboxCache.ts`, `src/services/mailApi.ts`, `src/context/useMailbox.ts`, `src/context/useCompose.ts`: added client-side `ETag` / `If-None-Match` (`304 Not Modified`) revalidation on `GET /api/mail/messages/:id`, synchronized `folderCacheRef` on every local mutation (`toggleStar`, `markAsRead`, `archiveEmails`, `restoreEmails`, `deleteEmails`, `loadMore`), invalidated destination folder caches (`starred`, `trash`, `archive`, `inbox`, `sent`, `drafts`), added `restoreEmails` (`moveToInbox: true`), `emptyTrash` (`DELETE /api/mail/trash`), and cached `openDraft`.
+- `src/components/EmailList.tsx` & `src/components/ComposeModal.tsx`: added `Move to Inbox` in the selection bar, `Empty Trash now` banner in Trash, quick `Unread` / `Files` filter pills, outside-click closure for the selection dropdown, auto-expanding `Cc`/`Bcc` on draft reopen, and flushing uncommitted `Cc`/`Bcc` inputs on send.
+- `src/App.tsx` & `src/components/SettingsShortcutsSection.tsx`: added `e` (Archive) and `u` (Mark unread) keyboard shortcuts and fallback unread Inbox badge from deferred session metadata.
 
 ## 2026-10-23 — Phone chrome, Archive, and the switching contract re-proved
 
