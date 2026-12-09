@@ -86,7 +86,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
   return (
     <div className="flex h-[100dvh] w-full flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
       <div className="flex flex-1 min-h-0">
-        <div className="hidden md:block shrink-0" data-browser-chrome>
+        <div className="hidden md:block shrink-0">
           {panel('desktop')}
         </div>
 
@@ -108,10 +108,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
           {/* Phones: 12-scallop 3-line menu on the left, bordered search pill with
               starburst in the middle, clean circular profile avatar on the right. */}
           {!selectedEmailId && !isSettingsModalOpen && (
-            <div
-              data-browser-chrome
-              className="relative z-10 flex md:hidden items-center gap-2.5 px-3.5 pt-3 pb-1.5 shrink-0"
-            >
+            <div className="relative z-10 flex md:hidden items-center gap-2.5 px-3.5 pt-3 pb-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setMobileNav(true)}
@@ -167,10 +164,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
 
           {/* Tablets and up: expressive header bar with bordered pill search and quick theme action. */}
           {!isSettingsModalOpen && !selectedEmailId && (
-            <div
-              data-browser-chrome
-              className="relative z-10 hidden md:flex items-center justify-between gap-3 px-5 pt-3 pb-2 shrink-0"
-            >
+            <div className="relative z-10 hidden md:flex items-center justify-between gap-3 px-5 pt-3 pb-2 shrink-0">
               <div className="relative flex-1 min-w-0 max-w-2xl flex items-center gap-2.5 h-12 pl-3 pr-3.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden focus-within:ring-2 focus-within:ring-light-primary dark:focus-within:ring-dark-primary transition-shadow">
                 <span className="relative w-8 h-8 flex items-center justify-center shrink-0">
                   <ScallopBadge

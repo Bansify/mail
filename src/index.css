@@ -151,17 +151,3 @@
   100% { transform: translateX(320%); }
 }
 
-/* ---------------------------------------------------------------------------
-   Embed mode — Bansify Browser opens this app with ?embed=1 inside its own
-   chrome-less container. The browser draws the top bar, so anything marked
-   data-browser-chrome must disappear here, otherwise two headers stack up and
-   the app stops feeling native. See src/lib/embedMode.ts and docs/EMBED_MODE.md.
-   --------------------------------------------------------------------------- */
-[data-embed='true'] [data-browser-chrome] {
-  display: none !important;
-}
-
-/* Status bar padding only: the browser already provides the navigation chrome. */
-[data-embed='true'] body {
-  padding-top: env(safe-area-inset-top, 0px);
-}

@@ -20,8 +20,7 @@ export interface AccountAvatarButtonProps {
 export const AccountAvatarButton: React.FC<AccountAvatarButtonProps> = ({ variant, compact = false, onOpen }) => {
   const { currentUser, accounts } = useMail();
 
-  const outerSize = compact ? 'h-11 w-11' : variant === 'mobile' ? 'h-10 w-10' : 'h-11 w-11';
-  const innerSize = compact ? 'h-9 w-9 text-xs' : variant === 'mobile' ? 'h-8 w-8 text-xs' : 'h-9 w-9 text-xs';
+  const sizeClass = compact ? 'h-11 w-11 text-sm' : variant === 'mobile' ? 'h-10 w-10 text-xs' : 'h-11 w-11 text-sm';
   const label =
     accounts.length > 1 ? `Accounts (${accounts.length})` : variant === 'mobile' ? 'Account details' : 'User profile';
 
@@ -29,19 +28,17 @@ export const AccountAvatarButton: React.FC<AccountAvatarButtonProps> = ({ varian
     <button
       type="button"
       onClick={(event) => onOpen(event.currentTarget)}
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant transition-transform active:scale-95 hover:opacity-90 cursor-pointer ${outerSize}`}
+      className={`relative inline-flex shrink-0 items-center justify-center p-0 rounded-full transition-transform active:scale-95 hover:opacity-90 cursor-pointer ${sizeClass}`}
       aria-label={label}
       aria-haspopup="dialog"
       title={accounts.length > 1 ? 'Switch account (Shift+A)' : 'Account'}
     >
-      <span
-        className={`relative z-10 ${innerSize} flex items-center justify-center overflow-hidden rounded-full bg-light-primary-container dark:bg-dark-primary-container font-bold tracking-tight text-white`}
-      >
+      <span className="h-full w-full flex items-center justify-center overflow-hidden rounded-full bg-light-primary-container dark:bg-dark-primary-container font-bold tracking-tight text-white">
         {currentUser.avatarUrl ? (
           <img
             src={currentUser.avatarUrl}
             alt=""
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover block"
             referrerPolicy="no-referrer"
           />
         ) : (
