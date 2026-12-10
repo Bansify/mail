@@ -21,7 +21,7 @@ export const AUTHUSER_HEADER = 'X-Gothwad-Authuser';
 export const AUTHUSER_HEADER_ALIAS = 'X-Bansify-Authuser';
 export const MAX_AUTHUSER = 5;
 
-const FOLDERS: readonly EmailFolder[] = ['inbox', 'starred', 'sent', 'drafts', 'trash'];
+const FOLDERS: readonly EmailFolder[] = ['inbox', 'starred', 'sent', 'drafts', 'archive', 'spam', 'trash'];
 
 /** `#inbox` -> 'inbox'. Unknown/absent hashes fall back to the inbox. */
 export function folderFromHash(hash = window.location.hash): EmailFolder {
@@ -111,10 +111,24 @@ export function normalizeAuthUserUrl(): number {
 
 /** Folder change without a reload: `/u/1/#inbox` -> `/u/1/#sent`. */
 export function writeFolderToUrl(folder: EmailFolder): void {
-  const next = authUserPath(currentAuthUser(), folder);
-  if (window.location.pathname + window.location.hash !== next) {
-    window.history.replaceState(window.history.state, '', next);
+  const path = authUserPath(currentAuthUser());
+  const search = window.location.search || '';
+  const hash = hashForFolder(folder);
+  const next = `${path}${search}${hash}`;
+  if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== next) {
+    window.history.pushState(window.history.state, '', next);
   }
+}
+
+/** Subscribes to folder hash/history changes (browser Back/Forward). */
+export function onUrlFolderChange(handler: (folder: EmailFolder) => void): () => void {
+  const listener = () => handler(folderFromHash());
+  window.addEventListener('hashchange', listener);
+  window.addEventListener('popstate', listener);
+  return () => {
+    window.removeEventListener('hashchange', listener);
+    window.removeEventListener('popstate', listener);
+  };
 }
 
 /** Account change in the same tab: pushes a history entry (Back returns here). */

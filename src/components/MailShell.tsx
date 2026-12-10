@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { Menu, Moon, Search, SlidersHorizontal, Sun, X } from 'lucide-react';
 import { useMail } from '../context/MailContext';
 import { AccountSheet } from './AccountSheet';
 import { AccountAvatarButton } from './AccountAvatarButton';
 import { ScallopBadge, StarburstEmblem } from './RailBits';
 import { NavPanel } from './NavPanel';
+import { SearchFilterPopover } from './SearchFilterPopover';
 
 /**
  * Clean Bansify Mail workspace shell: left navigation rail / 60% straight-edge
@@ -19,7 +20,10 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
     toggleTheme,
     isSettingsModalOpen,
     setIsSettingsModalOpen,
+    isSearchFilterOpen,
+    setIsSearchFilterOpen,
     selectedEmailId,
+    splitView,
     sendRemainingToday,
     dailySendLimit,
     sessionMetaStatus,
@@ -79,9 +83,9 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
   return (
     <div className="flex h-[100dvh] w-full flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
       <div className="flex flex-1 min-h-0">
-        <div className="hidden md:block shrink-0">
+        <aside className="hidden md:block shrink-0">
           {panel('desktop')}
-        </div>
+        </aside>
 
         {mobileNav && (
           <div className="fixed inset-0 z-50 md:hidden">
@@ -98,7 +102,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
         <div className="relative flex flex-1 min-w-0 flex-col bg-light-surface dark:bg-dark-surface overflow-hidden">
           {/* Phones: 12-scallop 3-line menu on the left, bordered search pill with
               starburst in the middle, clean circular profile avatar on the right. */}
-          {!selectedEmailId && !isSettingsModalOpen && (
+          {(!selectedEmailId || splitView !== 'none') && !isSettingsModalOpen && (
             <div className="relative z-10 flex md:hidden items-center gap-2.5 px-3.5 pt-3 pb-1.5 shrink-0">
               <button
                 type="button"
@@ -110,7 +114,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
                 <Menu className="relative z-10 w-5 h-5" strokeWidth={2.1} />
               </button>
 
-              <div className="relative flex-1 min-w-0 flex items-center gap-2.5 h-12 pl-3 pr-3.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden focus-within:ring-2 focus-within:ring-light-primary dark:focus-within:ring-dark-primary transition-shadow">
+              <div className="relative flex-1 min-w-0 flex items-center gap-2 h-12 pl-3 pr-2.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden focus-within:ring-2 focus-within:ring-light-primary dark:focus-within:ring-dark-primary transition-shadow">
                 <span className="relative w-8 h-8 flex items-center justify-center shrink-0">
                   <ScallopBadge
                     bordered={false}
@@ -122,6 +126,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
                   />
                 </span>
                 <input
+                  id="mobile-mail-search"
                   type="search"
                   aria-label="Search mail"
                   value={searchQuery}
@@ -135,7 +140,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
                   placeholder="Search mail"
                   className="relative z-10 flex-1 min-w-0 bg-transparent outline-none text-[15px] font-medium text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant"
                 />
-                {searchQuery ? (
+                {searchQuery && (
                   <button
                     type="button"
                     onClick={resetSearch}
@@ -144,9 +149,20 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
                   >
                     <X className="w-4 h-4" />
                   </button>
-                ) : (
-                  <StarburstEmblem className="relative z-10 w-7 h-7 text-light-surface-container-high dark:text-dark-surface-container-high shrink-0 opacity-85 pointer-events-none" />
                 )}
+                <button
+                  type="button"
+                  onClick={() => setIsSearchFilterOpen(!isSearchFilterOpen)}
+                  aria-label="Search options"
+                  aria-expanded={isSearchFilterOpen}
+                  className={`relative z-10 p-1.5 rounded-full transition-colors cursor-pointer ${
+                    isSearchFilterOpen
+                      ? 'bg-light-primary/15 text-light-primary dark:text-dark-primary'
+                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-black/10 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-4 h-4" />
+                </button>
               </div>
 
               <AccountAvatarButton variant="desktop" compact onOpen={openAccountSheet} />
@@ -154,9 +170,9 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
           )}
 
           {/* Tablets and up: clean header bar with bordered pill search, theme toggle, and profile avatar. */}
-          {!isSettingsModalOpen && !selectedEmailId && (
+          {!isSettingsModalOpen && (!selectedEmailId || splitView !== 'none') && (
             <div className="relative z-10 hidden md:flex items-center justify-between gap-3 px-5 pt-3 pb-2 shrink-0">
-              <div className="relative flex-1 min-w-0 max-w-2xl flex items-center gap-2.5 h-12 pl-3 pr-3.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden focus-within:ring-2 focus-within:ring-light-primary dark:focus-within:ring-dark-primary transition-shadow">
+              <div className="relative flex-1 min-w-0 max-w-2xl flex items-center gap-2.5 h-12 pl-3 pr-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden focus-within:ring-2 focus-within:ring-light-primary dark:focus-within:ring-dark-primary transition-shadow">
                 <span className="relative w-8 h-8 flex items-center justify-center shrink-0">
                   <ScallopBadge
                     bordered={false}
@@ -168,6 +184,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
                   />
                 </span>
                 <input
+                  id="desktop-mail-search"
                   type="search"
                   aria-label="Search mail"
                   value={searchQuery}
@@ -193,6 +210,20 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
                 ) : (
                   <StarburstEmblem className="relative z-10 w-8 h-8 text-light-surface-container-high dark:text-dark-surface-container-high shrink-0 opacity-85 pointer-events-none" />
                 )}
+                <button
+                  type="button"
+                  onClick={() => setIsSearchFilterOpen(!isSearchFilterOpen)}
+                  title="Search filters"
+                  aria-label="Search filters"
+                  aria-expanded={isSearchFilterOpen}
+                  className={`relative z-10 p-1.5 rounded-full transition-colors cursor-pointer ${
+                    isSearchFilterOpen
+                      ? 'bg-light-primary/15 text-light-primary dark:text-dark-primary'
+                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-black/10 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-4 h-4" />
+                </button>
               </div>
 
               <div className="flex items-center gap-2.5 shrink-0">
@@ -213,6 +244,8 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
               </div>
             </div>
           )}
+
+          {!isSettingsModalOpen && <SearchFilterPopover />}
 
           <main className="relative z-10 flex flex-1 min-h-0 flex-col overflow-hidden">
             {children}

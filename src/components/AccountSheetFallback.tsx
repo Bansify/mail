@@ -24,6 +24,7 @@ export interface AccountSheetFallbackProps {
   onSignOutAll: () => void;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
+  onRetryWidget?: () => void;
 }
 
 const initials = (account: AccountSummary): string => {
@@ -93,9 +94,18 @@ export const AccountSheetFallback: React.FC<AccountSheetFallbackProps> = (props)
         </div>
 
         {reason && (
-          <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-            The shared account menu could not load, so this is Mail's built-in menu.
-          </p>
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+            <span>The shared account menu could not load, so this is Mail's built-in menu.</span>
+            {props.onRetryWidget && (
+              <button
+                type="button"
+                onClick={props.onRetryWidget}
+                className="font-semibold underline shrink-0 cursor-pointer"
+              >
+                Retry
+              </button>
+            )}
+          </div>
         )}
 
         <ul className="space-y-0.5">
@@ -181,6 +191,8 @@ export const AccountSheetFallback: React.FC<AccountSheetFallbackProps> = (props)
           </button>
           <a
             href={props.accountUrl}
+            target="_blank"
+            rel="noreferrer"
             className="flex min-h-[48px] w-full items-center gap-3 rounded-full px-3 text-sm text-neutral-800 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#2a2a2a]"
           >
             <Mail className="h-4 w-4" />

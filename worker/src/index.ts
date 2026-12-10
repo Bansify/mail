@@ -31,7 +31,7 @@
 
 import { readConfig, configStatus, type Config, type Env } from './config';
 import { Db } from './db';
-import { corsHeaders, errorResponse, HttpError, json, assertSafeWrite, readJson } from './http';
+import { corsHeaders, errorResponse, HttpError, json, assertSafeWrite, checkRateLimit, readJson } from './http';
 import * as mail from './mail';
 import { addAccountResponse, listAccounts, signOutAccount, signOutAllAccounts, switchAccount } from './accounts';
 import { authUserFromRequest } from './authuser';
@@ -115,6 +115,7 @@ async function handleSessionMeta(request: Request, env: Env, config: Config): Pr
 
 async function handleSend(request: Request, env: Env, config: Config, session: Session): Promise<Response> {
   assertSafeWrite(request, config);
+  checkRateLimit(`send:${session.username}`, 20, 60_000);
   const body = await readJson<Record<string, unknown>>(request, 512 * 1024);
 
   const to = mail.cleanRecipients(body.to, 'to');
@@ -123,37 +124,52 @@ async function handleSend(request: Request, env: Env, config: Config, session: S
   const bcc = mail.cleanRecipients(body.bcc, 'bcc');
   mail.checkRecipientCount(to, cc, bcc);
   const subject = mail.cleanSubject(body.subject);
-  const text = mail.cleanBody(body.body);
+  const rawHtml = typeof body.bodyHtml === 'string' && body.bodyHtml.trim() ? mail.sanitizeOutboundHtml(body.bodyHtml.slice(0, mail.MAX_STORED_HTML_CHARS)) : null;
+  const rawText = typeof body.body === 'string' ? body.body : rawHtml ? mail.stripHtmlTagsToText(rawHtml) : '';
+  const text = mail.cleanBody(rawText);
   const draftId = body.draftId ? mail.parseId(String(body.draftId)) : null;
+  const inReplyTo = mail.cleanMessageId(typeof body.inReplyTo === 'string' ? body.inReplyTo : null);
+  const references = mail.cleanMessageId(typeof body.references === 'string' ? body.references : null);
+  const explicitThreadId = mail.cleanMessageId(typeof body.threadId === 'string' ? body.threadId : null);
 
-  // Fail clearly when no provider is ready yet (see docs/SETUP.md). The
-  // provider is pluggable: Resend or Cloudflare Email Sending, chosen by config.
   const provider = requireSendProvider(env);
 
   const db = await Db.from(env);
-  const sentToday = await mail.countSentToday(db, session.username);
-  if (sentToday >= config.dailySendLimit) {
+  const sentRowsToday = await mail.countSentToday(db, session.username);
+  const sentBefore = await mail.getEffectiveDailySendCount(db, session.username, sentRowsToday);
+  if (sentBefore >= config.dailySendLimit) {
     throw new HttpError(429, 'daily_limit', `Daily send limit reached (${config.dailySendLimit} per day).`, {
       limit: config.dailySendLimit,
       remaining: 0,
     });
   }
 
+  // Reserve slot before dispatching to close the concurrent TOCTOU + deletion bypass.
+  const reservedCount = await mail.recordDailySend(db, session.username, sentBefore);
   const from = deriveEmail(session.username, config.appDomain);
-  const html = mail.textToHtml(text);
-  const { providerId } = await sendMail(env, provider, {
-    from,
-    to,
-    cc,
-    bcc,
-    subject,
-    text,
-    html,
-  });
+  const html = rawHtml || mail.textToHtml(text);
 
-  // The mail has left at this point. If saving the copy fails, we still tell
-  // the user it was sent, and log the failure (no body content in logs).
+  let providerId = '';
+  try {
+    const out = await sendMail(env, provider, {
+      from,
+      to,
+      cc,
+      bcc,
+      subject,
+      text,
+      html,
+      inReplyTo,
+      references,
+    });
+    providerId = out.providerId;
+  } catch (err) {
+    await mail.releaseDailySend(db, session.username).catch(() => {});
+    throw err;
+  }
+
   let savedId: string | null = null;
+  let savedMessage: mail.MessageDto | null = null;
   try {
     const stored = await mail.insertMessage(db, {
       username: session.username,
@@ -168,8 +184,12 @@ async function handleSend(request: Request, env: Env, config: Config, session: S
       html,
       isRead: true,
       providerId: providerId || null,
+      inReplyTo,
+      references,
+      threadId: explicitThreadId,
     });
     savedId = stored.id;
+    savedMessage = stored;
   } catch {
     console.error('sent_copy_not_saved');
   }
@@ -182,7 +202,6 @@ async function handleSend(request: Request, env: Env, config: Config, session: S
     }
   }
 
-  // Keep the mailbox inside its retention cap right away.
   try {
     await enforceRetention(db, session.username);
   } catch {
@@ -192,10 +211,10 @@ async function handleSend(request: Request, env: Env, config: Config, session: S
   return json(
     {
       id: savedId,
+      threadId: savedMessage?.threadId ?? explicitThreadId ?? null,
       sent: true,
       saved: savedId !== null,
-      remainingToday: Math.max(config.dailySendLimit - sentToday - 1, 0),
-      // Which adapter delivered it. Useful when a deploy changes providers.
+      remainingToday: Math.max(config.dailySendLimit - reservedCount, 0),
       provider,
     },
     201
@@ -273,16 +292,54 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
     return json({ ...(await settingsPayload(env, session.username)), cleanup });
   }
 
+  if (path === '/api/mail/preferences' && method === 'GET') {
+    const session = await requireSession(request, config);
+    const db = await Db.from(env);
+    return json({ preferences: await mail.getUserPreferences(db, session.username) });
+  }
+
+  if (path === '/api/mail/preferences' && method === 'PATCH') {
+    const session = await requireSession(request, config);
+    assertSafeWrite(request, config);
+    const body = await readJson<Record<string, unknown>>(request, 64 * 1024);
+    const db = await Db.from(env);
+    const preferences = await mail.updateUserPreferences(db, session.username, {
+      ...(typeof body.signature === 'string' ? { signature: body.signature } : {}),
+      ...(typeof body.blockExternalImages === 'boolean' ? { blockExternalImages: body.blockExternalImages } : {}),
+      ...(body.splitView === 'none' || body.splitView === 'vertical' || body.splitView === 'horizontal'
+        ? { splitView: body.splitView }
+        : {}),
+      ...(Array.isArray(body.blockedSenders) ? { blockedSenders: body.blockedSenders.map(String) } : {}),
+      ...(typeof body.undoSendSeconds === 'number' ? { undoSendSeconds: body.undoSendSeconds } : {}),
+    });
+    return json({ preferences });
+  }
+
   if (path === '/api/mail/messages' && method === 'GET') {
     const session = await requireSession(request, config);
     const opts = mail.parseListOptions(url);
     const db = await Db.from(env);
     const messages = await mail.listMessages(db, session.username, opts);
+    const last = messages[messages.length - 1];
     return json({
       messages,
       folder: opts.folder,
-      nextBefore: messages.length === opts.limit ? messages[messages.length - 1].receivedAt : null,
+      nextBefore: messages.length === opts.limit && last ? `${last.receivedAt}|${last.id}` : null,
     });
+  }
+
+  const threadMatch = path.match(/^\/api\/mail\/threads\/([^/]+)$/);
+  if (threadMatch && method === 'GET') {
+    const session = await requireSession(request, config);
+    let decodedThreadId: string;
+    try {
+      decodedThreadId = decodeURIComponent(threadMatch[1]).trim();
+    } catch {
+      throw new HttpError(400, 'bad_request', 'Malformed thread id.');
+    }
+    if (!decodedThreadId) throw new HttpError(400, 'bad_id', 'Thread id is required.');
+    const db = await Db.from(env);
+    return json({ messages: await mail.getThreadMessages(db, session.username, decodedThreadId) });
   }
 
   // Bulk actions come BEFORE the /messages/:id matcher below, which would
@@ -290,6 +347,7 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
   if (path === '/api/mail/messages/batch' && method === 'POST') {
     const session = await requireSession(request, config);
     assertSafeWrite(request, config);
+    checkRateLimit(`batch:${session.username}`, 60, 60_000);
     const input = parseBatch(await readJson(request));
     return json(await batchMessages(await Db.from(env), session.username, input));
   }
@@ -346,11 +404,9 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
   }
 
   if (path === '/api/mail/accounts/add' && method === 'GET') {
-    // A navigation: the signed-in session builds the link, and `?authuser=` from
-    // the current tab decides which index the new account takes.
     const session = await requireSession(request, config);
     const requested = authUserFromRequest(request);
-    const nextIndex = requested && /^\d$/.test(requested) ? Number(requested) + 1 : undefined;
+    const nextIndex = requested && /^\d$/.test(requested) ? Math.min(Number(requested) + 1, 5) : undefined;
     return addAccountResponse(config, session, nextIndex);
   }
 

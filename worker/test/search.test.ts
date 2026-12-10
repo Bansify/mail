@@ -158,7 +158,7 @@ test('folder=all works on its own and keeps the before + limit cursor', async ()
 
 test('an unknown folder, a bad flag or a too-long query is a clear 400', async () => {
   h.stub = fullStub;
-  assert.equal((await list('?folder=spam')).status, 400);
+  assert.equal((await list('?folder=unknown_folder')).status, 400);
   assert.equal((await list('?unread=maybe')).status, 400);
   assert.equal((await list('?starred=2')).status, 400);
   assert.equal((await list(`?q=${'a'.repeat(201)}`)).status, 400);

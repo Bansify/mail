@@ -24,6 +24,10 @@ export async function sendViaResend(apiKey: string, mail: OutboundMail): Promise
   };
   if (mail.cc.length) payload.cc = mail.cc;
   if (mail.bcc.length) payload.bcc = mail.bcc;
+  const headers: Record<string, string> = {};
+  if (mail.inReplyTo) headers['In-Reply-To'] = mail.inReplyTo;
+  if (mail.references) headers.References = mail.references;
+  if (Object.keys(headers).length) payload.headers = headers;
 
   let res: Response;
   try {

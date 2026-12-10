@@ -2,6 +2,18 @@
 
 Updated every session. Newest first.
 
+## 2026-12-10 — Reliability, security, threading, Spam, preferences & UI polish (R2 skipped)
+
+**Owner request:** fix all major backend and frontend gaps across Bansify Mail to bring it to production quality, while strictly omitting Cloudflare R2 attachment upload/download UI (keeping metadata honest and documenting future R2 integration).
+
+**What changed**
+
+- **Security & headers (`public/_headers`, `worker/src/http.ts`, `src/lib/sanitizeHtml.ts`, `index.html`):** added `Content-Security-Policy` (`frame-ancestors` + Bansify origin allowlist), `Strict-Transport-Security`, and `Permissions-Policy`; tightened `assertSafeWrite` so non-Bearer `Authorization` headers cannot bypass CSRF checks; added isolate rate-limiting on sends and bulk actions; sanitized inbound HTML in `EmailDetail` with remote tracking pixel blocking + user "Show images" consent; restored pinch-zoom accessibility in `index.html`.
+- **D1 schema & metadata (`worker/src/db.ts`, `worker/src/mail-meta.ts`, `sql/*`):** removed `PRAGMA` from migration `02_archive_folder.sql` and added companion tables (`mail_meta`, `mail_daily_sends`, `mail_user_prefs`) plus covering indexes so threading (`Message-ID` / `Thread-ID` / `In-Reply-To` / `References`), `trashed_at`, `auth_status`, `is_spam`, tamper-proof UTC daily send counters, and persistent preferences stay compatible with existing `mail_messages` `CHECK` constraints.
+- **Worker features & correctness (`worker/src/retention.ts`, `worker/src/inbound.ts`, `worker/src/mail-*.ts`, `worker/src/index.ts`, `worker/src/accounts.ts`):** enforced 30-day Trash retention using `trashed_at`, spared Archive from Trash cleanup, ran fair-use quota checks on Store All / drafts, added `+tag` subaddressing and blocked-sender Spam routing with `try/catch` MIME resilience, validated bulk batch payloads (`POST /api/mail/messages/batch`), added structured search (`folder=all`, `from`, `to`, `subject`, `unread`, `starred`), `/api/mail/threads/:id`, and `/api/mail/preferences`.
+- **Frontend state & UI (`src/context/*`, `src/services/*`, `src/components/*`, `src/App.tsx`):** switched multi-select actions to `/api/mail/messages/batch`, bounded detail LRU cache to 150 entries, kept Search & Avatar visible in vertical/horizontal Split View, added `Spam` folder, advanced search filter popover, inline/pop-out Reply-All with quoted text, thread switcher, raw headers modal, print helper, configurable Undo Send, email signature, recipient multi-address parsing/autocomplete, Trash/Spam permanent-delete confirmation modal, keyboard shortcuts (`j`/`k`, `?`, `/`, `Ctrl+Enter`), and `ErrorBoundary`.
+- **R2 attachments explicitly omitted (`docs/ATTACHMENTS_R2.md`):** no R2 bucket binding or fake upload/download UI was added; documented the R2 schema and security plan for a future release.
+
 ## 2026-12-07 — Bansify ecosystem documentation and Mail status corrections
 
 **Owner request:** document where Accounts, Mail, Drive, Browser, Notes and related products live, how they integrate, and preserve enough durable context to avoid guessing across repositories.

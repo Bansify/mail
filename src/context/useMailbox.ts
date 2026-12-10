@@ -1,28 +1,35 @@
 // =============================================================================
-// The mailbox itself: which folder is open, the list, its caches, the opened
-// message, selection and the message actions.
-//
-// Split out of MailContext.tsx so each file stays small.
+// Mailbox store hook: folder loading, server search, bounded detail LRU cache,
+// pagination cursor, selection & delegation to useMailboxActions.
 // =============================================================================
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EmailFolder, EmailMessage } from '../types/email';
 import { mailApi } from '../services/mailApi';
 import { errorText, toEmailMessage } from './mailHelpers';
-import { PAGE_SIZE } from './mailContextTypes';
-import { folderFromHash, writeFolderToUrl } from '../services/authuser';
-import { accountMailboxCache } from '../services/mailboxCache';
+import { PAGE_SIZE, type SearchFilterOptions } from './mailContextTypes';
+import { folderFromHash, onUrlFolderChange, writeFolderToUrl } from '../services/authuser';
+import { accountMailboxCache, getCachedDetail, setCachedDetail } from '../services/mailboxCache';
+import { useMailboxActions } from './useMailboxActions';
 
-/**
- * `accountKey` is the Accounts slot id. Each account's lists, opened messages
- * and ETags live in a module-level cache under that key, so switching back to
- * an account paints its last inbox in the same frame instead of waiting.
- */
+const ALL_CACHED_FOLDERS: readonly EmailFolder[] = ['inbox', 'starred', 'sent', 'drafts', 'archive', 'spam', 'trash'];
+
+export function hasServerSearchCriteria(query: string, filter: SearchFilterOptions): boolean {
+  return Boolean(
+    query.trim() ||
+      filter.from.trim() ||
+      filter.to.trim() ||
+      filter.subject.trim() ||
+      filter.unreadOnly ||
+      filter.starredOnly
+  );
+}
+
 export function useMailbox({
   showToast,
   accountKey,
 }: {
-  showToast: (message: string) => void;
+  showToast: (message: string, action?: { label: string; onClick: () => void }) => void;
   accountKey: string;
 }) {
   const [emails, setEmails] = useState<EmailMessage[]>([]);
@@ -44,43 +51,62 @@ export function useMailbox({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const loadSeqRef = useRef(0);
+  const nextCursorRef = useRef<string | null>(null);
+  const activeSearchRef = useRef<{ query: string; filter: SearchFilterOptions } | null>(null);
+  const manualUnreadAtRef = useRef<Map<string, number>>(new Map());
 
-  /** Updates both React state and the current folder's memory cache together. */
   const mutateCurrentList = useCallback(
     (updater: (list: EmailMessage[]) => EmailMessage[]) => {
       setEmails((prev) => {
         const next = updater(prev);
-        const existing = folderCacheRef.current.get(currentFolder);
-        folderCacheRef.current.set(currentFolder, {
-          emails: next,
-          hasMore: existing?.hasMore ?? false,
-          at: Date.now(),
-        });
+        if (!activeSearchRef.current) {
+          const existing = folderCacheRef.current.get(currentFolder);
+          folderCacheRef.current.set(currentFolder, {
+            emails: next,
+            hasMore: existing?.hasMore ?? false,
+            nextCursor: existing?.nextCursor ?? nextCursorRef.current,
+            at: Date.now(),
+          });
+        }
         return next;
       });
     },
     [currentFolder]
   );
 
+  const updateAcrossCaches = useCallback(
+    (updater: (list: EmailMessage[]) => EmailMessage[]) => {
+      for (const f of ALL_CACHED_FOLDERS) {
+        if (f === currentFolder && !activeSearchRef.current) continue;
+        const entry = folderCacheRef.current.get(f);
+        if (entry) {
+          folderCacheRef.current.set(f, { ...entry, emails: updater(entry.emails) });
+        }
+      }
+    },
+    [currentFolder]
+  );
+
   const invalidateFolders = useCallback((folders: EmailFolder[]) => {
-    for (const f of folders) {
-      folderCacheRef.current.delete(f);
-    }
+    for (const f of folders) folderCacheRef.current.delete(f);
   }, []);
 
   const loadFolder = useCallback(
     async (folder: EmailFolder, _opts: { force?: boolean } = {}) => {
       const seq = ++loadSeqRef.current;
+      activeSearchRef.current = null;
       const cached = folderCacheRef.current.get(folder);
       if (cached) {
         setEmails(cached.emails);
         setHasMore(cached.hasMore);
+        nextCursorRef.current = cached.nextCursor ?? null;
         setEmailsError(null);
         setIsLoadingEmails(false);
         setIsRefreshing(true);
       } else {
         setEmails([]);
         setHasMore(false);
+        nextCursorRef.current = null;
         setEmailsError(null);
         setIsLoadingEmails(true);
         setIsRefreshing(false);
@@ -89,9 +115,15 @@ export function useMailbox({
         const res = await mailApi.listMessages(folder, { limit: PAGE_SIZE });
         if (seq !== loadSeqRef.current) return;
         const next = res.messages.map(toEmailMessage);
+        nextCursorRef.current = res.nextBefore;
         setEmails(next);
         setHasMore(res.nextBefore !== null);
-        folderCacheRef.current.set(folder, { emails: next, hasMore: res.nextBefore !== null, at: Date.now() });
+        folderCacheRef.current.set(folder, {
+          emails: next,
+          hasMore: res.nextBefore !== null,
+          nextCursor: res.nextBefore,
+          at: Date.now(),
+        });
       } catch (err) {
         if (seq !== loadSeqRef.current) return;
         if (!cached) {
@@ -111,64 +143,133 @@ export function useMailbox({
     [showToast]
   );
 
+  const runServerSearch = useCallback(
+    async (query: string, filter: SearchFilterOptions) => {
+      if (!hasServerSearchCriteria(query, filter)) {
+        if (activeSearchRef.current) await loadFolder(currentFolder);
+        return;
+      }
+      const seq = ++loadSeqRef.current;
+      activeSearchRef.current = { query, filter };
+      setIsRefreshing(true);
+      setEmailsError(null);
+      try {
+        const res = await mailApi.listMessages('all', {
+          limit: PAGE_SIZE,
+          q: query,
+          from: filter.from,
+          to: filter.to,
+          subject: filter.subject,
+          unread: filter.unreadOnly,
+          starred: filter.starredOnly,
+        });
+        if (seq !== loadSeqRef.current) return;
+        nextCursorRef.current = res.nextBefore;
+        setEmails(res.messages.map(toEmailMessage));
+        setHasMore(res.nextBefore !== null);
+      } catch (err) {
+        if (seq !== loadSeqRef.current) return;
+        showToast(errorText(err));
+      } finally {
+        if (seq === loadSeqRef.current) {
+          setIsLoadingEmails(false);
+          setIsRefreshing(false);
+        }
+      }
+    },
+    [currentFolder, loadFolder, showToast]
+  );
+
   useEffect(() => {
     void loadFolder(currentFolder);
   }, [currentFolder, loadFolder]);
 
+  useEffect(() => {
+    return onUrlFolderChange((nextFolder) => {
+      setCurrentFolderState((prev) => (prev === nextFolder ? prev : nextFolder));
+      setSelectedEmailId(null);
+      setSelectedIds([]);
+    });
+  }, []);
+
   const refreshEmails = useCallback(() => {
+    if (activeSearchRef.current) {
+      const { query, filter } = activeSearchRef.current;
+      void runServerSearch(query, filter);
+      return;
+    }
     folderCacheRef.current.delete(currentFolder);
     void loadFolder(currentFolder, { force: true });
-  }, [currentFolder, loadFolder]);
+  }, [currentFolder, loadFolder, runServerSearch]);
 
   const loadMore = useCallback(async () => {
-    const last = emails[emails.length - 1];
-    if (!last || isLoadingEmails) return;
+    const cursor = nextCursorRef.current ?? (emails.length > 0 ? emails[emails.length - 1].timestamp : null);
+    if (!cursor || isLoadingEmails || !hasMore) return;
+    const seq = loadSeqRef.current;
+    const search = activeSearchRef.current;
     setIsLoadingEmails(true);
     try {
-      const res = await mailApi.listMessages(currentFolder, { limit: PAGE_SIZE, before: last.timestamp });
+      const res = search
+        ? await mailApi.listMessages('all', {
+            limit: PAGE_SIZE,
+            before: cursor,
+            q: search.query,
+            from: search.filter.from,
+            to: search.filter.to,
+            subject: search.filter.subject,
+            unread: search.filter.unreadOnly,
+            starred: search.filter.starredOnly,
+          })
+        : await mailApi.listMessages(currentFolder, { limit: PAGE_SIZE, before: cursor });
+      if (seq !== loadSeqRef.current) return;
       const incoming = res.messages.map(toEmailMessage);
       const nextHasMore = res.nextBefore !== null;
+      nextCursorRef.current = res.nextBefore;
       setEmails((prev) => {
         const seen = new Set(prev.map((m) => m.id));
         const merged = [...prev, ...incoming.filter((m) => !seen.has(m.id))];
-        folderCacheRef.current.set(currentFolder, {
-          emails: merged,
-          hasMore: nextHasMore,
-          at: Date.now(),
-        });
+        if (!search) {
+          folderCacheRef.current.set(currentFolder, {
+            emails: merged,
+            hasMore: nextHasMore,
+            nextCursor: res.nextBefore,
+            at: Date.now(),
+          });
+        }
         return merged;
       });
       setHasMore(nextHasMore);
     } catch (err) {
-      showToast(errorText(err));
+      if (seq === loadSeqRef.current) showToast(errorText(err));
     } finally {
-      setIsLoadingEmails(false);
+      if (seq === loadSeqRef.current) setIsLoadingEmails(false);
     }
-  }, [emails, isLoadingEmails, currentFolder, showToast]);
+  }, [emails, isLoadingEmails, hasMore, currentFolder, showToast]);
 
   const setCurrentFolder = useCallback((folder: EmailFolder) => {
+    activeSearchRef.current = null;
     setCurrentFolderState(folder);
     setSelectedEmailId(null);
     setSelectedIds([]);
     writeFolderToUrl(folder);
   }, []);
 
-  // ----- Opening & prefetching a message (with ETag / 304 support) -----------
-  const fetchAndCacheMessage = useCallback(async (id: string): Promise<EmailMessage | null> => {
-    const cached = detailCacheRef.current.get(id);
-    const etag = cached ? etagCacheRef.current.get(id) : undefined;
-    const { message, etag: nextEtag, notModified } = await mailApi.getMessage(id, { etag });
-    if (nextEtag) etagCacheRef.current.set(id, nextEtag);
-    if (notModified && cached) {
-      return cached;
-    }
-    if (message) {
-      const full = toEmailMessage(message);
-      detailCacheRef.current.set(full.id, full);
-      return full;
-    }
-    return cached ?? null;
-  }, []);
+  const fetchAndCacheMessage = useCallback(
+    async (id: string): Promise<EmailMessage | null> => {
+      const cached = getCachedDetail(accountCache, id);
+      const etag = cached ? etagCacheRef.current.get(id) : undefined;
+      const { message, etag: nextEtag, notModified } = await mailApi.getMessage(id, { etag });
+      if (nextEtag) etagCacheRef.current.set(id, nextEtag);
+      if (notModified && cached) return cached;
+      if (message) {
+        const full = toEmailMessage(message);
+        setCachedDetail(accountCache, full.id, full, nextEtag);
+        return full;
+      }
+      return cached ?? null;
+    },
+    [accountCache]
+  );
 
   const prefetchEmail = useCallback(
     (id: string) => {
@@ -188,21 +289,25 @@ export function useMailbox({
       return;
     }
     let cancelled = false;
-    const cachedDetail = detailCacheRef.current.get(selectedEmailId);
+    const cachedDetail = getCachedDetail(accountCache, selectedEmailId);
     setOpenedMessage(cachedDetail ?? null);
     setIsLoadingSelected(!cachedDetail);
 
     fetchAndCacheMessage(selectedEmailId)
       .then((full) => {
         if (cancelled || !full) return;
-        setOpenedMessage(full);
-        mutateCurrentList((prev) => prev.map((e) => (e.id === full.id ? { ...e, isRead: full.isRead } : e)));
-        if (!full.isRead && full.folder !== 'drafts') {
+        const markedUnreadAt = manualUnreadAtRef.current.get(full.id) ?? 0;
+        const recentlyMarkedUnread = Date.now() - markedUnreadAt < 4000;
+        if (!full.isRead && full.folder !== 'drafts' && !recentlyMarkedUnread) {
           mailApi.patchMessage(full.id, { isRead: true }).catch(() => undefined);
           const readCopy = { ...full, isRead: true };
-          detailCacheRef.current.set(full.id, readCopy);
+          setCachedDetail(accountCache, full.id, readCopy);
           setOpenedMessage(readCopy);
           mutateCurrentList((prev) => prev.map((e) => (e.id === full.id ? { ...e, isRead: true } : e)));
+          updateAcrossCaches((prev) => prev.map((e) => (e.id === full.id ? { ...e, isRead: true } : e)));
+        } else {
+          setOpenedMessage(full);
+          mutateCurrentList((prev) => prev.map((e) => (e.id === full.id ? { ...e, isRead: full.isRead } : e)));
         }
       })
       .catch((err: unknown) => {
@@ -215,7 +320,7 @@ export function useMailbox({
     return () => {
       cancelled = true;
     };
-  }, [selectedEmailId, fetchAndCacheMessage, mutateCurrentList, showToast]);
+  }, [accountCache, selectedEmailId, fetchAndCacheMessage, mutateCurrentList, updateAcrossCaches, showToast]);
 
   const selectedEmail = useMemo(() => {
     if (!selectedEmailId) return null;
@@ -223,7 +328,6 @@ export function useMailbox({
     return emails.find((e) => e.id === selectedEmailId) ?? null;
   }, [selectedEmailId, openedMessage, emails]);
 
-  // ----- Selection -----------------------------------------------------------
   const toggleSelectId = useCallback((id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   }, []);
@@ -231,133 +335,26 @@ export function useMailbox({
   const selectAllIds = useCallback((ids: string[]) => setSelectedIds(ids), []);
   const clearSelection = useCallback(() => setSelectedIds([]), []);
 
-  // ----- Message actions -----------------------------------------------------
-  const removeFromList = useCallback(
-    (ids: string[]) => {
-      mutateCurrentList((prev) => prev.filter((e) => !ids.includes(e.id)));
-      setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
-      setSelectedEmailId((cur) => (cur && ids.includes(cur) ? null : cur));
-    },
-    [mutateCurrentList]
-  );
-
-  const toggleStar = useCallback(
-    (id: string) => {
-      const current = emails.find((e) => e.id === id) ?? (openedMessage?.id === id ? openedMessage : null);
-      if (!current) return;
-      const next = !current.isStarred;
-      const apply = (value: boolean) => {
-        mutateCurrentList((prev) => prev.map((e) => (e.id === id ? { ...e, isStarred: value } : e)));
-        setOpenedMessage((prev) => (prev && prev.id === id ? { ...prev, isStarred: value } : prev));
-        const cachedDetail = detailCacheRef.current.get(id);
-        if (cachedDetail) detailCacheRef.current.set(id, { ...cachedDetail, isStarred: value });
-        if (currentFolder !== 'starred') folderCacheRef.current.delete('starred');
-      };
-      apply(next);
-      mailApi.patchMessage(id, { isStarred: next }).catch((err: unknown) => {
-        apply(!next);
-        showToast(errorText(err));
-      });
-      if (!next && currentFolder === 'starred') removeFromList([id]);
-    },
-    [emails, openedMessage, currentFolder, showToast, removeFromList, mutateCurrentList]
-  );
-
-  const markAsRead = useCallback(
-    (ids: string[], isRead: boolean) => {
-      if (ids.length === 0) return;
-      mutateCurrentList((prev) => prev.map((e) => (ids.includes(e.id) ? { ...e, isRead } : e)));
-      setOpenedMessage((prev) => (prev && ids.includes(prev.id) ? { ...prev, isRead } : prev));
-      for (const id of ids) {
-        const cached = detailCacheRef.current.get(id);
-        if (cached) detailCacheRef.current.set(id, { ...cached, isRead });
-      }
-      Promise.all(ids.map((id) => mailApi.patchMessage(id, { isRead }))).catch((err: unknown) => {
-        showToast(errorText(err));
-        void loadFolder(currentFolder);
-      });
-      setSelectedIds([]);
-      showToast(isRead ? 'Marked as read' : 'Marked as unread');
-    },
-    [currentFolder, loadFolder, mutateCurrentList, showToast]
-  );
-
-  const archiveEmails = useCallback(
-    (ids: string[]) => {
-      if (ids.length === 0) return;
-      removeFromList(ids);
-      folderCacheRef.current.delete('archive');
-      Promise.all(ids.map((id) => mailApi.patchMessage(id, { moveToArchive: true }))).catch((err: unknown) => {
-        showToast(errorText(err));
-        void loadFolder(currentFolder);
-      });
-      setSelectedIds([]);
-      showToast(ids.length > 1 ? `${ids.length} conversations archived` : 'Conversation archived');
-    },
-    [currentFolder, loadFolder, removeFromList, showToast]
-  );
-
-  const restoreEmails = useCallback(
-    (ids: string[]) => {
-      if (ids.length === 0) return;
-      removeFromList(ids);
-      folderCacheRef.current.delete('inbox');
-      Promise.all(ids.map((id) => mailApi.patchMessage(id, { moveToInbox: true }))).catch((err: unknown) => {
-        showToast(errorText(err));
-        void loadFolder(currentFolder);
-      });
-      setSelectedIds([]);
-      showToast(ids.length > 1 ? `${ids.length} conversations moved to Inbox` : 'Moved to Inbox');
-    },
-    [currentFolder, loadFolder, removeFromList, showToast]
-  );
-
-  const deleteEmails = useCallback(
-    (ids: string[]) => {
-      if (ids.length === 0) return;
-      if (currentFolder === 'trash') {
-        removeFromList(ids);
-        for (const id of ids) {
-          detailCacheRef.current.delete(id);
-          etagCacheRef.current.delete(id);
-        }
-        Promise.all(ids.map((id) => mailApi.deleteTrashed(id))).catch((err: unknown) => {
-          showToast(errorText(err));
-          void loadFolder(currentFolder);
-        });
-        showToast(ids.length > 1 ? `${ids.length} messages deleted forever` : 'Message deleted forever');
-        return;
-      }
-      removeFromList(ids);
-      folderCacheRef.current.delete('trash');
-      Promise.all(ids.map((id) => mailApi.patchMessage(id, { moveToTrash: true }))).catch((err: unknown) => {
-        showToast(errorText(err));
-        void loadFolder(currentFolder);
-      });
-      showToast(ids.length > 1 ? `${ids.length} conversations moved to Trash` : 'Conversation moved to Trash');
-    },
-    [currentFolder, loadFolder, removeFromList, showToast]
-  );
-
-  const emptyTrash = useCallback(async () => {
-    const trashedIds = emails.map((e) => e.id);
-    removeFromList(trashedIds);
-    for (const id of trashedIds) {
-      detailCacheRef.current.delete(id);
-      etagCacheRef.current.delete(id);
-    }
-    try {
-      await mailApi.emptyTrash();
-      folderCacheRef.current.set('trash', { emails: [], hasMore: false, at: Date.now() });
-      showToast('Trash emptied');
-    } catch (err) {
-      showToast(errorText(err));
-      void loadFolder('trash');
-    }
-  }, [emails, loadFolder, removeFromList, showToast]);
+  const actions = useMailboxActions({
+    accountCache,
+    emails,
+    openedMessage,
+    setOpenedMessage,
+    setSelectedEmailId,
+    setSelectedIds,
+    currentFolder,
+    mutateCurrentList,
+    updateAcrossCaches,
+    loadFolder,
+    showToast,
+    manualUnreadAtRef,
+  });
 
   const unreadInboxCount = useMemo(() => {
-    const inbox = currentFolder === 'inbox' ? emails : folderCacheRef.current.get('inbox')?.emails;
+    if (currentFolder === 'inbox' && !activeSearchRef.current) {
+      return emails.filter((e) => !e.isRead).length;
+    }
+    const inbox = folderCacheRef.current.get('inbox')?.emails;
     if (!inbox) return -1;
     return inbox.filter((e) => !e.isRead).length;
   }, [currentFolder, emails]);
@@ -367,6 +364,8 @@ export function useMailbox({
     detailCacheRef.current.clear();
     etagCacheRef.current.clear();
     prefetchingRef.current.clear();
+    nextCursorRef.current = null;
+    activeSearchRef.current = null;
     loadSeqRef.current += 1;
   }, []);
 
@@ -377,14 +376,16 @@ export function useMailbox({
     setSelectedEmailId(null);
     setOpenedMessage(null);
     setSelectedIds([]);
-  }, [clearCaches]);
+    actions.setPendingDeleteConfirm(null);
+  }, [actions, clearCaches]);
 
   const resetForAccountSignOut = useCallback(() => {
     clearCaches();
     setEmails([]);
     setSelectedEmailId(null);
     setOpenedMessage(null);
-  }, [clearCaches]);
+    actions.setPendingDeleteConfirm(null);
+  }, [actions, clearCaches]);
 
   return {
     emails,
@@ -402,15 +403,11 @@ export function useMailbox({
     toggleSelectId,
     selectAllIds,
     clearSelection,
-    toggleStar,
-    markAsRead,
-    deleteEmails,
-    archiveEmails,
-    restoreEmails,
-    emptyTrash,
+    ...actions,
     fetchAndCacheMessage,
     invalidateFolders,
     loadFolder,
+    runServerSearch,
     refreshEmails,
     loadMore,
     prefetchEmail,

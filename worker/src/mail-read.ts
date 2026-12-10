@@ -21,21 +21,36 @@
 
 import { type Db, type DbParam } from './db';
 import { HttpError } from './http';
-import { type Folder, type MailRow, type MessageDto, parseFolder, toDto, toDetailDto, LIST_COLUMNS, DETAIL_COLUMNS } from './mail-types';
+import {
+  type Folder,
+  type MailRow,
+  type MessageDto,
+  parseFolder,
+  parseId,
+  toDto,
+  toDetailDto,
+  LIST_COLUMNS,
+  DETAIL_COLUMNS,
+} from './mail-types';
 
 // ---------------------------------------------------------------------------
 // Query parsing
 // ---------------------------------------------------------------------------
 
-/** `all` is a view, not a stored folder: it spans inbox + sent + drafts. */
+/** `all` is a view, not a stored folder: it spans inbox + sent + drafts + archive. */
 export type ListFolder = Folder | 'all';
 
 export interface ListOptions {
   folder: ListFolder;
   limit: number;
   before: string | null;
+  beforeId: string | null;
   /** Trimmed search text, or null when this is a plain folder listing. */
   q: string | null;
+  from: string | null;
+  to: string | null;
+  subject: string | null;
+  threadId: string | null;
   unread: boolean;
   starred: boolean;
   hasAttachment: boolean;
@@ -65,36 +80,43 @@ function parseQuery(raw: string | null): string | null {
 export function parseListOptions(url: URL): ListOptions {
   const params = url.searchParams;
   const q = parseQuery(params.get('q'));
+  const from = parseQuery(params.get('from'));
+  const to = parseQuery(params.get('to'));
+  const subject = parseQuery(params.get('subject'));
+  const threadId = parseQuery(params.get('threadId'));
   const unread = parseFlag(params.get('unread'), 'unread');
   const starred = parseFlag(params.get('starred'), 'starred');
   const hasAttachment = parseFlag(params.get('hasAttachment'), 'hasAttachment');
 
   const rawFolder = (params.get('folder') ?? '').trim();
-  // No folder + a search/filter means "search everywhere I can see", which is
-  // what the Android search screen expects. No folder and no filter keeps the
-  // historical default (inbox), so the web client is unaffected.
+  const hasAnyFilter = Boolean(q || from || to || subject || threadId || unread || starred || hasAttachment);
   const folder: ListFolder =
     rawFolder === 'all'
       ? 'all'
       : rawFolder !== ''
         ? parseFolder(rawFolder)
-        : q || unread || starred || hasAttachment
+        : hasAnyFilter
           ? 'all'
           : 'inbox';
 
   const rawLimit = Number.parseInt(params.get('limit') || '50', 10);
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 50;
-  const before = params.get('before');
-  if (before !== null && Number.isNaN(Date.parse(before))) {
-    throw new HttpError(400, 'bad_before', 'before must be an ISO date.');
+  const rawBefore = params.get('before');
+  let before: string | null = null;
+  let beforeId: string | null = null;
+  if (rawBefore !== null && rawBefore !== '') {
+    const sep = rawBefore.indexOf('|');
+    const isoPart = sep === -1 ? rawBefore : rawBefore.slice(0, sep);
+    const idPart = sep === -1 ? null : rawBefore.slice(sep + 1);
+    if (Number.isNaN(Date.parse(isoPart))) {
+      throw new HttpError(400, 'bad_before', 'before must be an ISO date.');
+    }
+    before = new Date(isoPart).toISOString();
+    if (idPart) beforeId = parseId(idPart);
   }
-  return { folder, limit, before, q, unread, starred, hasAttachment };
+  return { folder, limit, before, beforeId, q, from, to, subject, threadId, unread, starred, hasAttachment };
 }
 
-/**
- * `%` and `_` are LIKE wildcards, so user text must be escaped before it is
- * turned into a pattern. Otherwise `q=100%` would match every message.
- */
 function likePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
@@ -105,37 +127,64 @@ function likePattern(q: string): string {
 
 export async function listMessages(db: Db, username: string, opts: ListOptions): Promise<MessageDto[]> {
   const params: DbParam[] = [username];
-  let sql = `SELECT ${LIST_COLUMNS} FROM mail_messages WHERE to_username = ?`;
+  let sql = `SELECT ${LIST_COLUMNS}
+               FROM mail_messages m
+               LEFT JOIN mail_meta mm ON mm.message_id = m.id
+              WHERE m.to_username = ?`;
 
   if (opts.folder === 'starred') {
-    // Starred view is the "important" mix, not Trash.
-    sql += ` AND is_starred = 1 AND folder IN ('inbox', 'sent')`;
+    sql += ` AND m.is_starred = 1 AND m.folder IN ('inbox', 'sent', 'archive')`;
+  } else if (opts.folder === 'spam') {
+    sql += ` AND m.folder = 'trash' AND COALESCE(mm.is_spam, 0) = 1`;
+  } else if (opts.folder === 'trash') {
+    sql += ` AND m.folder = 'trash' AND COALESCE(mm.is_spam, 0) = 0`;
   } else if (opts.folder === 'all') {
-    sql += ` AND folder IN ('inbox', 'sent', 'drafts')`;
+    sql += ` AND m.folder IN ('inbox', 'sent', 'drafts', 'archive')`;
   } else {
-    sql += ' AND folder = ?';
+    sql += ' AND m.folder = ?';
     params.push(opts.folder);
   }
 
   if (opts.q) {
     const pattern = likePattern(opts.q);
-    // One backslash as the ESCAPE character: SQLite string literals do not use
-    // backslash escapes, so "ESCAPE '\'" is a single character to it.
-    const likes = ["subject", "from_email", "from_name", "to_email", "snippet"]
+    const likes = ['m.subject', 'm.from_email', 'm.from_name', 'm.to_email', 'm.cc_emails', 'm.snippet']
       .map((column) => `${column} LIKE ? ESCAPE '\\'`)
-      .join(" OR ");
+      .join(' OR ');
     sql += ` AND (${likes})`;
-    params.push(pattern, pattern, pattern, pattern, pattern);
+    params.push(pattern, pattern, pattern, pattern, pattern, pattern);
   }
-  if (opts.unread) sql += ' AND is_read = 0';
-  if (opts.starred) sql += ' AND is_starred = 1';
-  if (opts.hasAttachment) sql += " AND attachments != '[]' AND attachments != ''";
+  if (opts.from) {
+    const pat = likePattern(opts.from);
+    sql += " AND (m.from_email LIKE ? ESCAPE '\\' OR m.from_name LIKE ? ESCAPE '\\')";
+    params.push(pat, pat);
+  }
+  if (opts.to) {
+    const pat = likePattern(opts.to);
+    sql += " AND (m.to_email LIKE ? ESCAPE '\\' OR m.cc_emails LIKE ? ESCAPE '\\')";
+    params.push(pat, pat);
+  }
+  if (opts.subject) {
+    sql += " AND m.subject LIKE ? ESCAPE '\\'";
+    params.push(likePattern(opts.subject));
+  }
+  if (opts.threadId) {
+    sql += ' AND COALESCE(mm.thread_id, m.id) = ?';
+    params.push(opts.threadId);
+  }
+  if (opts.unread) sql += ' AND m.is_read = 0';
+  if (opts.starred) sql += ' AND m.is_starred = 1';
+  if (opts.hasAttachment) sql += " AND m.attachments != '[]' AND m.attachments != ''";
 
   if (opts.before) {
-    sql += ' AND received_at < ?';
-    params.push(new Date(opts.before).toISOString());
+    if (opts.beforeId) {
+      sql += ' AND (m.received_at < ? OR (m.received_at = ? AND m.id < ?))';
+      params.push(opts.before, opts.before, opts.beforeId);
+    } else {
+      sql += ' AND m.received_at < ?';
+      params.push(opts.before);
+    }
   }
-  sql += ' ORDER BY received_at DESC LIMIT ?';
+  sql += ' ORDER BY m.received_at DESC, m.id DESC LIMIT ?';
   params.push(opts.limit);
 
   const rows = await db.all<MailRow>(sql, ...params);
@@ -145,7 +194,11 @@ export async function listMessages(db: Db, username: string, opts: ListOptions):
 /** The raw row, without decompressing the body. */
 export async function getMessageRow(db: Db, username: string, id: string): Promise<MailRow> {
   const row = await db.first<MailRow>(
-    `SELECT ${DETAIL_COLUMNS} FROM mail_messages WHERE id = ? AND to_username = ? LIMIT 1`,
+    `SELECT ${DETAIL_COLUMNS}
+       FROM mail_messages m
+       LEFT JOIN mail_meta mm ON mm.message_id = m.id
+      WHERE m.id = ? AND m.to_username = ?
+      LIMIT 1`,
     id,
     username
   );
@@ -153,14 +206,26 @@ export async function getMessageRow(db: Db, username: string, id: string): Promi
   return row;
 }
 
-/**
- * Validator for conditional requests. WHY: opening an already-seen mail should
- * not cost Cloudflare a gzip decompression. The tag is built from cheap columns
- * (never the body), so a client that sends If-None-Match can get a 304 and the
- * Worker stops before decompressing anything.
- */
+export async function getThreadMessages(db: Db, username: string, threadId: string): Promise<MessageDto[]> {
+  const rows = await db.all<MailRow>(
+    `SELECT ${DETAIL_COLUMNS}
+       FROM mail_messages m
+       LEFT JOIN mail_meta mm ON mm.message_id = m.id
+      WHERE m.to_username = ?
+        AND (mm.thread_id = ? OR m.id = ?)
+      ORDER BY m.received_at ASC, m.id ASC
+      LIMIT 50`,
+    username,
+    threadId,
+    threadId
+  );
+  return Promise.all(rows.map(toDetailDto));
+}
+
 export function messageEtag(row: MailRow): string {
-  return `"m-${row.id}-${row.is_read}-${row.is_starred}-${row.size_bytes}-${row.received_at}"`;
+  const rev = row.meta_updated_at || row.received_at;
+  const spam = Number(row.meta_is_spam ?? 0);
+  return `"m-${row.id}-${row.folder}-${spam}-${row.is_read}-${row.is_starred}-${row.size_bytes}-${rev}"`;
 }
 
 export function etagMatches(ifNoneMatch: string | null, etag: string): boolean {

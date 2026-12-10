@@ -18,6 +18,7 @@ import { useMail } from '../context/MailContext';
 import type { RetentionLimit } from '../services/mailApi';
 import { ScallopBadge, StarburstEmblem } from './RailBits';
 import { SettingsAboutSection } from './SettingsAboutSection';
+import { SettingsPreferencesSection } from './SettingsPreferencesSection';
 import { SettingsShortcutsSection } from './SettingsShortcutsSection';
 
 const RETENTION_CHOICES: Array<{
@@ -86,6 +87,17 @@ export const SettingsModal: React.FC = () => {
 
   const showAccount = matches('account', 'sync', 'sign out', currentUser.email, currentUser.name ?? '');
   const showStorage = matches('mailbox', 'storage', 'retention', '500', '1,500', 'store all', 'starred', 'quota');
+  const showPreferences = matches(
+    'signature',
+    'privacy',
+    'external images',
+    'undo',
+    'send',
+    'blocked',
+    'split',
+    'layout',
+    'reading pane'
+  );
   const showAppearance = matches('appearance', 'theme', 'dark', 'light', 'layout', 'split', 'reading pane');
   const showShortcuts = matches('keyboard', 'shortcuts', 'keys', 'compose', 'trash', 'star');
   const showAbout = matches('about', 'bansify', 'privacy', 'security', 'version');
@@ -446,6 +458,8 @@ export const SettingsModal: React.FC = () => {
               </div>
             </section>
           )}
+
+          <SettingsPreferencesSection visible={showPreferences} />
 
           <SettingsShortcutsSection visible={showShortcuts} />
 

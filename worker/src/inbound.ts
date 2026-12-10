@@ -24,13 +24,18 @@
 import PostalMime from 'postal-mime';
 import type { Config, Env } from './config';
 import { Db } from './db';
+import { HttpError } from './http';
 import {
+  cleanMessageId,
+  getUserPreferences,
   insertMessage,
   MAX_BODY_CHARS as MAX_STORED_TEXT_CHARS,
   MAX_STORED_HTML_CHARS,
+  parseAuthenticationResults,
+  stripHtmlTagsToText,
   type AttachmentMeta,
 } from './mail';
-import { enforceRetention } from './retention';
+import { enforceRetention, getSettings, usedBytes } from './retention';
 import { normalizeUsername } from './session';
 
 const MAX_SUBJECT_CHARS = 998;
@@ -58,6 +63,35 @@ export function localPartForDomain(address: string, appDomain: string): string |
   const domain = address.slice(at + 1).toLowerCase();
   if (domain !== appDomain) return null;
   return local;
+}
+
+function stripPlusSubaddress(local: string): string {
+  const plus = local.indexOf('+');
+  return plus > 0 ? local.slice(0, plus) : local;
+}
+
+function extractAddressList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const item of raw) {
+    const addr =
+      item && typeof item === 'object' && typeof (item as { address?: unknown }).address === 'string'
+        ? (item as { address: string }).address.trim().toLowerCase()
+        : '';
+    if (addr && !out.includes(addr)) out.push(addr);
+  }
+  return out;
+}
+
+function isBlockedSender(fromEmail: string, blockedList: string[]): boolean {
+  if (!fromEmail || blockedList.length === 0) return false;
+  const domain = fromEmail.split('@')[1] || '';
+  return blockedList.some((rule) => {
+    const clean = rule.trim().toLowerCase();
+    if (!clean) return false;
+    if (clean.startsWith('@')) return domain === clean.slice(1);
+    return fromEmail === clean || domain === clean;
+  });
 }
 
 const ACCOUNTS_LOOKUP_TIMEOUT_MS = 5000;
@@ -122,8 +156,8 @@ export async function handleInbound(message: ForwardableEmailMessage, config: Co
     return;
   }
 
-  // Bad name shapes are rejected before calling Accounts.
-  const username = normalizeUsername(local);
+  // Bad name shapes are rejected before calling Accounts (allow user+tag subaddressing).
+  const username = normalizeUsername(stripPlusSubaddress(local));
   if (!username) {
     message.setReject('550 5.1.1 Unknown recipient');
     return;
@@ -142,42 +176,85 @@ export async function handleInbound(message: ForwardableEmailMessage, config: Co
     return;
   }
 
-  const raw = await new Response(message.raw).arrayBuffer();
-  const parsed = await PostalMime.parse(raw);
+  let parsed: Awaited<ReturnType<typeof PostalMime.parse>>;
+  try {
+    const raw = await new Response(message.raw).arrayBuffer();
+    parsed = await PostalMime.parse(raw);
+  } catch {
+    message.setReject('550 5.6.0 Malformed MIME message');
+    return;
+  }
 
   const attachments: AttachmentMeta[] = (parsed.attachments || []).map((a) => ({
     name: sanitizeFilename(a.filename),
     type: a.mimeType || 'application/octet-stream',
-    // postal-mime may give a string, ArrayBuffer or Uint8Array depending on the part.
     size: attachmentSize(a.content),
   }));
 
-  const bodyText = truncate((parsed.text || '').trimEnd(), MAX_STORED_TEXT_CHARS);
+  const rawText = truncate((parsed.text || '').trimEnd(), MAX_STORED_TEXT_CHARS);
   const bodyHtml = parsed.html ? truncate(parsed.html, MAX_STORED_HTML_CHARS) : null;
-  const fromEmail = (parsed.from?.address || message.from || '').toLowerCase();
+  const derivedText = rawText || (bodyHtml ? truncate(stripHtmlTagsToText(bodyHtml), MAX_STORED_TEXT_CHARS) || '(HTML message)' : '');
+  const fromEmail = (parsed.from?.address || message.from || '').toLowerCase() || 'unknown@invalid';
+  const toList = extractAddressList(parsed.to);
+  if (!toList.includes(message.to.toLowerCase())) toList.unshift(message.to.toLowerCase());
+  const ccList = extractAddressList(parsed.cc);
+  const replyToList = extractAddressList(parsed.replyTo);
 
-  const db = await Db.from(env);
-  await insertMessage(db, {
-    username,
-    folder: 'inbox',
-    fromEmail: fromEmail || 'unknown@invalid',
-    fromName: parsed.from?.name || null,
-    to: [message.to.toLowerCase()],
-    toEmail: message.to.toLowerCase(),
-    subject: truncate(parsed.subject || '(no subject)', MAX_SUBJECT_CHARS),
-    text: bodyText || (bodyHtml ? '(HTML message)' : ''),
-    html: bodyHtml,
-    attachments,
-    isRead: false,
-    isStarred: false,
-    providerId: message.headers.get('message-id') || null,
-  });
+  const authStatus = parseAuthenticationResults(
+    message.headers.get('authentication-results'),
+    message.headers.get('received-spf'),
+    message.headers.get('dkim-signature')
+  );
+  const inReplyTo = cleanMessageId(parsed.inReplyTo || message.headers.get('in-reply-to'));
+  const references = cleanMessageId(
+    Array.isArray(parsed.references) ? parsed.references.join(' ') : parsed.references || message.headers.get('references')
+  );
 
-  // Retention runs inline: a mailbox is never over its cap after this returns.
-  // A cleanup failure must not reject a delivered message, so it is logged only.
   try {
-    await enforceRetention(db, username);
-  } catch {
-    console.error('inbound_retention_failed');
+    const db = await Db.from(env);
+    const prefs = await getUserPreferences(db, username);
+    const isBlocked = isBlockedSender(fromEmail, prefs.blockedSenders);
+    const isSpoofedOwnDomain = authStatus === 'fail' && fromEmail.endsWith(`@${config.appDomain}`);
+    const deliverAsSpam = isBlocked || isSpoofedOwnDomain;
+
+    const settings = await getSettings(db, username);
+    if (!deliverAsSpam && (await usedBytes(db, username)) > settings.quotaBytes * 1.25) {
+      await enforceRetention(db, username);
+    }
+
+    await insertMessage(db, {
+      username,
+      folder: deliverAsSpam ? 'trash' : 'inbox',
+      fromEmail,
+      fromName: parsed.from?.name || null,
+      to: toList,
+      toEmail: toList.join(', '),
+      cc: ccList,
+      subject: truncate(parsed.subject || '(no subject)', MAX_SUBJECT_CHARS),
+      text: derivedText,
+      html: bodyHtml,
+      attachments,
+      isRead: false,
+      isStarred: false,
+      providerId: cleanMessageId(parsed.messageId || message.headers.get('message-id')),
+      inReplyTo,
+      references,
+      replyTo: replyToList[0] ?? null,
+      authStatus,
+      isSpam: deliverAsSpam,
+    });
+
+    try {
+      await enforceRetention(db, username);
+    } catch {
+      console.error('inbound_retention_failed');
+    }
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 503) {
+      message.setReject('451 4.3.0 Temporary mailbox failure, please retry later');
+      return;
+    }
+    console.error('inbound_store_failed');
+    message.setReject('451 4.3.0 Temporary mailbox failure, please retry later');
   }
 }

@@ -15,6 +15,8 @@ export interface OutboundMail {
   subject: string;
   text: string;
   html: string;
+  inReplyTo?: string | null;
+  references?: string | null;
 }
 
 /** The providers this Worker knows how to talk to. */

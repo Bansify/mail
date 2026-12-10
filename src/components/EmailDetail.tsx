@@ -1,57 +1,58 @@
-import React, { useMemo, useState } from 'react';
+// =============================================================================
+// Single-message reading view: sanitized HTML iframe, external-image privacy
+// gate, authentication status, thread panel, inline/pop-out reply & forward.
+// =============================================================================
+
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, Trash2, Mail, Star, Printer, Forward, Reply, ReplyAll, Send,
-  Paperclip, Archive, Inbox, ChevronDown, ChevronUp, ShieldCheck, Maximize2,
+  Ban,
+  ChevronDown,
+  ChevronUp,
+  CornerUpLeft,
+  Forward,
+  Image as ImageIcon,
+  Mail,
+  Maximize2,
+  Paperclip,
+  ReplyAll,
+  Send,
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
-import { avatarPalette, ScallopBadge } from './RailBits';
-
-// Email HTML is untrusted. We render it in an iframe with:
-//   - sandbox without allow-scripts/allow-same-origin -> no scripts, no access to this app.
-//   - a CSP that blocks scripts, objects and frames; only images/styles are allowed.
-const EMAIL_CSP =
-  "default-src 'none'; img-src https: data: cid:; style-src 'unsafe-inline'; font-src https: data:; media-src https: data:";
-
-function buildSrcDoc(html: string, isDark: boolean): string {
-  const bg = isDark ? '#201E28' : '#FFFFFF';
-  const fg = isDark ? '#E6E3EE' : '#1C1B22';
-  const link = isDark ? '#C2C0FF' : '#4B46C8';
-  const quoteBorder = isDark ? '#464452' : '#D0CCD9';
-  const quoteFg = isDark ? '#C7C4D3' : '#53515E';
-
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${EMAIL_CSP}"><base target="_blank"><style>html,body{margin:0;padding:12px 14px;background:${bg};color:${fg};font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.62;word-wrap:break-word;overflow-x:auto;}body>*:first-child{margin-top:0!important;}body>*:last-child{margin-bottom:0!important;}p{margin:0 0 10px 0;}p:last-child{margin-bottom:0;}a{color:${link};text-decoration:underline;}img{max-width:100%;height:auto;border-radius:8px;}table{max-width:100%;border-collapse:collapse;}blockquote{margin:8px 0;padding-left:12px;border-left:3px solid ${quoteBorder};color:${quoteFg};}</style></head><body>${html}</body></html>`;
-}
-
-// Tight visual-line estimator that strips <head>/<style> and collapses nested
-// block tags so short emails never get extra blank padding underneath.
-function estimateHtmlHeight(html: string, fallbackText: string): number {
-  const withoutMeta = html.replace(/<head[\s\S]*?<\/head>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
-  const imgCount = (withoutMeta.match(/<img\b/gi) || []).length;
-  const visualText = (
-    withoutMeta
-      .replace(/<(?:br|\/p|\/div|\/tr|\/li|\/h[1-6]|\/blockquote|\/pre)\b[^>]*>/gi, '\n')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/\r\n/g, '\n')
-      .replace(/[ \t]+\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim() || fallbackText.trim()
-  );
-  if (!visualText && imgCount === 0) return 56;
-  const paragraphs = visualText ? visualText.split('\n') : [];
-  let visualLines = 0;
-  for (const line of paragraphs) {
-    const len = line.trim().length;
-    visualLines += len === 0 ? 1 : Math.ceil(len / 52);
-  }
-  return Math.min(4800, Math.max(56, visualLines * 25 + imgCount * 180 + 28));
-}
+import {
+  buildEmailSrcDoc,
+  buildReplyRecipients,
+  escapeHtmlParagraphs,
+  estimateHtmlHeight,
+  extractEmailAddress,
+  formatQuoteBlock,
+  htmlToReadableText,
+  sanitizeEmailHtml,
+} from '../lib/sanitizeHtml';
+import { EmailDetailToolbar } from './EmailDetailToolbar';
+import { EmailAuthBadge, EmailThreadPanel, printEmailMessage, RawHeadersModal } from './EmailDetailViews';
 
 export const EmailDetail: React.FC = () => {
   const {
-    selectedEmail, isLoadingSelected, setSelectedEmailId, deleteEmails,
-    archiveEmails, restoreEmails, markAsRead, toggleStar, sendEmail,
-    openCompose, currentFolder, currentUser, theme,
+    selectedEmail,
+    isLoadingSelected,
+    setSelectedEmailId,
+    stepSelectedEmail,
+    canStepPrev,
+    canStepNext,
+    toggleStar,
+    archiveEmails,
+    moveToSpam,
+    markNotSpam,
+    restoreEmails,
+    requestDeleteEmails,
+    markAsRead,
+    openCompose,
+    sendEmail,
+    theme,
+    currentUser,
+    userPreferences,
+    blockSender,
+    unblockSender,
   } = useMail();
 
   const [replyBody, setReplyBody] = useState('');
@@ -60,47 +61,63 @@ export const EmailDetail: React.FC = () => {
   const [replyAllMode, setReplyAllMode] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [extraHeight, setExtraHeight] = useState(0);
+  const [allowExternalImages, setAllowExternalImages] = useState(false);
+  const [showHeadersModal, setShowHeadersModal] = useState(false);
 
-  const isDark = theme === 'dark';
+  useEffect(() => {
+    setReplyBody('');
+    setIsSendingReply(false);
+    setIsReplyOpen(false);
+    setReplyAllMode(false);
+    setShowDetails(false);
+    setExtraHeight(0);
+    setAllowExternalImages(false);
+    setShowHeadersModal(false);
+  }, [selectedEmail?.id]);
 
-  const baseIframeHeight = useMemo(() => {
-    if (!selectedEmail?.bodyHtml) return 56;
-    return estimateHtmlHeight(selectedEmail.bodyHtml, selectedEmail.bodyText || '');
-  }, [selectedEmail?.bodyHtml, selectedEmail?.bodyText]);
+  const sanitized = useMemo(() => {
+    if (!selectedEmail?.bodyHtml) {
+      return { html: '', hasBlockedImages: false, unsubscribeUrl: null };
+    }
+    return sanitizeEmailHtml(selectedEmail.bodyHtml, {
+      blockExternalImages: userPreferences.blockExternalImages && !allowExternalImages,
+    });
+  }, [selectedEmail?.bodyHtml, userPreferences.blockExternalImages, allowExternalImages]);
 
   if (!selectedEmail) {
     return (
-      <div className="flex-1 flex items-center justify-center h-full bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant">
-        <p className="text-sm">Select a conversation to read</p>
+      <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-light-on-surface-variant dark:text-dark-on-surface-variant bg-light-surface dark:bg-dark-surface">
+        <div className="w-20 h-20 rounded-full bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-center mb-4">
+          <Mail className="w-9 h-9 text-light-primary dark:text-dark-primary opacity-75" />
+        </div>
+        <h3 className="text-lg font-medium text-light-on-surface dark:text-dark-on-surface mb-1">Select a conversation</h3>
+        <p className="text-sm max-w-xs opacity-75">Choose an email from your list to read it here.</p>
       </div>
     );
   }
 
-  const isTrash = currentFolder === 'trash';
-  const isArchive = currentFolder === 'archive';
-  const canRestoreToInbox = isTrash || isArchive;
-  const primaryReplyTo = selectedEmail.folder === 'sent' ? selectedEmail.toRecipients : [selectedEmail.senderEmail];
-
-  const allRecipients = Array.from(
-    new Set(
-      [selectedEmail.senderEmail, ...selectedEmail.toRecipients, ...selectedEmail.ccRecipients].filter(
-        (addr) => addr && addr.toLowerCase() !== currentUser.email.toLowerCase()
-      )
-    )
-  );
-  const hasMultipleRecipients = allRecipients.length > 1;
-  const activeReplyTargets = replyAllMode && hasMultipleRecipients ? allRecipients : primaryReplyTo;
-  const replySubject = /^re:/i.test(selectedEmail.subject) ? selectedEmail.subject : `Re: ${selectedEmail.subject}`;
+  const senderAddr = extractEmailAddress(selectedEmail.senderEmail);
+  const isSenderBlocked = userPreferences.blockedSenders.includes(senderAddr);
+  const hasMultipleRecipients = buildReplyRecipients(selectedEmail, currentUser.email, true).cc.length > 0;
+  const activeRecipients = buildReplyRecipients(selectedEmail, currentUser.email, replyAllMode);
+  const replySubject = selectedEmail.subject.startsWith('Re:') ? selectedEmail.subject : `Re: ${selectedEmail.subject}`;
+  const refChain = [selectedEmail.references, selectedEmail.messageId].filter(Boolean).join(' ').trim() || null;
 
   const handleSendReply = async () => {
-    if (!replyBody.trim() || activeReplyTargets.length === 0) return;
+    if (!replyBody.trim() || activeRecipients.to.length === 0) return;
     setIsSendingReply(true);
+    const sig = userPreferences.signature ? `\n\n-- \n${userPreferences.signature}` : '';
+    const fullText = `${replyBody.trim()}${sig}${formatQuoteBlock(selectedEmail)}`;
     const ok = await sendEmail({
-      to: activeReplyTargets,
-      cc: [],
+      to: activeRecipients.to,
+      cc: activeRecipients.cc,
       bcc: [],
       subject: replySubject,
-      body: replyBody,
+      body: fullText,
+      bodyHtml: escapeHtmlParagraphs(fullText),
+      inReplyTo: selectedEmail.messageId || null,
+      references: refChain,
+      threadId: selectedEmail.threadId || null,
     });
     setIsSendingReply(false);
     if (ok) {
@@ -109,347 +126,239 @@ export const EmailDetail: React.FC = () => {
     }
   };
 
-  const handlePopOutReply = () => {
-    openCompose({ to: activeReplyTargets, subject: replySubject, body: replyBody });
+  const handlePopOutReply = (all: boolean) => {
+    const rec = buildReplyRecipients(selectedEmail, currentUser.email, all);
+    openCompose({
+      to: rec.to,
+      cc: rec.cc,
+      subject: replySubject,
+      body: replyBody ? `${replyBody}${formatQuoteBlock(selectedEmail)}` : formatQuoteBlock(selectedEmail),
+      inReplyTo: selectedEmail.messageId || null,
+      references: refChain,
+      threadId: selectedEmail.threadId || null,
+    });
     setIsReplyOpen(false);
   };
 
   const handleForward = () => {
-    openCompose({
-      subject: /^fwd:/i.test(selectedEmail.subject) ? selectedEmail.subject : `Fwd: ${selectedEmail.subject}`,
-      body: `\n\n---------- Forwarded message ----------\nFrom: ${selectedEmail.senderEmail}\nSubject: ${selectedEmail.subject}\n\n${selectedEmail.bodyText}`,
-    });
+    const fwdSubject = selectedEmail.subject.startsWith('Fwd:') ? selectedEmail.subject : `Fwd: ${selectedEmail.subject}`;
+    const originalBody = selectedEmail.bodyText || (selectedEmail.bodyHtml ? htmlToReadableText(selectedEmail.bodyHtml) : '');
+    const fwdBody = `\n\n---------- Forwarded message ---------\nFrom: ${selectedEmail.senderName} <${selectedEmail.senderEmail}>\nDate: ${new Date(selectedEmail.timestamp).toLocaleString()}\nSubject: ${selectedEmail.subject}\n\n${originalBody}`;
+    openCompose({ to: [], subject: fwdSubject, body: fwdBody, threadId: selectedEmail.threadId || null });
   };
 
-  const ts = new Date(selectedEmail.timestamp);
-  const timeLabel = ts.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const shortDateLabel = ts.toLocaleDateString([], { day: 'numeric', month: 'short' });
-  const fullDateLabel = ts.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
-  const paletteClass = avatarPalette(selectedEmail.senderEmail || selectedEmail.senderName || selectedEmail.id);
-
-  const recipientSummary =
-    selectedEmail.toRecipients.length === 0
-      ? 'me'
-      : selectedEmail.toRecipients
-          .map((r) => (r.toLowerCase() === currentUser.email.toLowerCase() ? 'me' : r.split('@')[0]))
-          .join(', ');
+  const iframeHeight = estimateHtmlHeight(sanitized.html || selectedEmail.bodyHtml) + extraHeight;
 
   return (
-    <div className="flex-1 h-full w-full overflow-y-auto overscroll-contain no-scrollbar bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface select-none">
-      {/* Top Action Bar */}
-      <header className="px-3.5 sm:px-5 pt-3 pb-2 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setSelectedEmailId(null)}
-          className="relative inline-flex items-center justify-center w-11 h-11 shrink-0 text-light-on-surface dark:text-dark-on-surface hover:opacity-90 active:scale-95 transition-all cursor-pointer"
-          title="Back"
-          aria-label="Back to conversations list"
-        >
-          <ScallopBadge className="absolute inset-0 w-full h-full text-light-surface-container dark:text-dark-surface-container" />
-          <ArrowLeft className="relative z-10 w-5 h-5" strokeWidth={2.1} />
-        </button>
+    <div className="flex-1 flex flex-col h-full bg-light-surface dark:bg-dark-surface overflow-hidden">
+      <EmailDetailToolbar
+        email={selectedEmail}
+        canStepPrev={canStepPrev}
+        canStepNext={canStepNext}
+        onStep={stepSelectedEmail}
+        onBack={() => setSelectedEmailId(null)}
+        onRestore={() => restoreEmails([selectedEmail.id])}
+        onArchive={() => archiveEmails([selectedEmail.id])}
+        onReportSpam={() => moveToSpam([selectedEmail.id])}
+        onNotSpam={() => markNotSpam([selectedEmail.id])}
+        onDelete={() => requestDeleteEmails([selectedEmail.id])}
+        onMarkUnread={() => {
+          markAsRead([selectedEmail.id], false);
+          setSelectedEmailId(null);
+        }}
+        onOpenHeaders={() => setShowHeadersModal(true)}
+        onPrint={() => printEmailMessage(selectedEmail)}
+        onToggleStar={() => toggleStar(selectedEmail.id)}
+      />
 
-        <div className="flex items-center gap-1.5">
-          {canRestoreToInbox && (
-            <button
-              type="button"
-              onClick={() => restoreEmails([selectedEmail.id])}
-              className="inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-full bg-card-mint text-on-card-mint text-xs font-bold hover:opacity-95 active:scale-95 transition-all cursor-pointer"
-              title="Move to Inbox"
-              aria-label="Move to Inbox"
-            >
-              <Inbox className="w-4 h-4" strokeWidth={2.1} />
-              <span>Move to Inbox</span>
-            </button>
-          )}
-
-          {!isArchive && !isTrash && (
-            <button
-              type="button"
-              onClick={() => archiveEmails([selectedEmail.id])}
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/80 dark:border-dark-outline-variant/80 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface active:scale-95 transition-all cursor-pointer"
-              title="Archive"
-              aria-label="Archive"
-            >
-              <Archive className="w-[18px] h-[18px]" strokeWidth={2} />
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => deleteEmails([selectedEmail.id])}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/80 dark:border-dark-outline-variant/80 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-rose-600 dark:hover:text-card-rose active:scale-95 transition-all cursor-pointer"
-            title={isTrash ? 'Delete forever' : 'Move to Trash'}
-            aria-label={isTrash ? 'Delete forever' : 'Move to Trash'}
-          >
-            <Trash2 className="w-[18px] h-[18px]" strokeWidth={2} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              markAsRead([selectedEmail.id], false);
-              setSelectedEmailId(null);
-            }}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/80 dark:border-dark-outline-variant/80 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface active:scale-95 transition-all cursor-pointer"
-            title="Mark unread"
-            aria-label="Mark unread"
-          >
-            <Mail className="w-[18px] h-[18px]" strokeWidth={2} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/80 dark:border-dark-outline-variant/80 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface active:scale-95 transition-all cursor-pointer"
-            title="Print"
-            aria-label="Print"
-          >
-            <Printer className="w-[18px] h-[18px]" strokeWidth={2} />
-          </button>
-        </div>
-      </header>
-
-      {/* Gmail Android-style Subject Row */}
-      <section className="px-4 sm:px-5 pt-2 pb-3 flex items-start justify-between gap-3 select-text">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-[21px] sm:text-[23px] leading-snug font-bold text-light-on-surface dark:text-dark-on-surface break-words inline">
-            {selectedEmail.subject || '(no subject)'}
+      <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-5 pb-28 sm:pb-8">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+          <h1 className="text-[22px] sm:text-[26px] leading-tight font-normal text-light-on-surface dark:text-dark-on-surface">
+            {selectedEmail.subject || '(No Subject)'}
           </h1>
-          <span className="inline-block align-middle ml-2 px-2 py-0.5 rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high text-[11px] font-semibold capitalize text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {selectedEmail.folder}
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <EmailAuthBadge status={selectedEmail.authStatus} />
+            <span className="px-2.5 py-0.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant capitalize">
+              {selectedEmail.folder}
+            </span>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => toggleStar(selectedEmail.id)}
-          className="shrink-0 p-2 -mr-1.5 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors cursor-pointer"
-          title={selectedEmail.isStarred ? 'Unstar' : 'Star'}
-          aria-label={selectedEmail.isStarred ? 'Unstar' : 'Star'}
-        >
-          <Star
-            className={`w-5 h-5 ${
-              selectedEmail.isStarred
-                ? 'fill-amber-400 text-amber-500 dark:fill-card-peach dark:text-card-peach'
-                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-            }`}
-            strokeWidth={2}
-          />
-        </button>
-      </section>
+        <EmailThreadPanel
+          threadId={selectedEmail.threadId}
+          currentEmailId={selectedEmail.id}
+          onSelectMessage={setSelectedEmailId}
+        />
 
-      {/* Gmail Android-style Message Card wrapping Sender header + Inner Email Body Card */}
-      <section className="mx-2.5 sm:mx-4 rounded-[24px] bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/50 p-3 sm:p-4 select-text">
-        <div className="flex items-center gap-3">
-          <span
-            className={`w-10 h-10 rounded-full ${paletteClass} flex items-center justify-center shrink-0 font-bold text-[15px]`}
-          >
-            {(selectedEmail.senderName || '?').charAt(0).toUpperCase()}
-          </span>
+        {/* Sender Header */}
+        <div className="flex items-start gap-3 mb-5">
+          <div className="w-10 h-10 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center text-sm font-semibold shrink-0">
+            {selectedEmail.senderName.charAt(0).toUpperCase()}
+          </div>
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-baseline gap-2">
-              <span className="text-[15px] font-bold text-light-on-surface dark:text-dark-on-surface truncate">
-                {selectedEmail.senderName || selectedEmail.senderEmail}
-              </span>
-              <span className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0 tabular-nums">
-                {shortDateLabel}
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <span className="font-semibold text-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                  {selectedEmail.senderName}
+                </span>
+                <span className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant truncate hidden sm:inline">
+                  &lt;{selectedEmail.senderEmail}&gt;
+                </span>
+              </div>
+              <span className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                {selectedEmail.dateFormatted}
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowDetails((v) => !v)}
-              className="inline-flex items-center gap-1 text-left text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer max-w-full"
-              aria-expanded={showDetails}
-            >
-              <span className="truncate">to {recipientSummary}</span>
-              {showDetails ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
-            </button>
-          </div>
+            <div className="flex flex-wrap items-center gap-2 mt-0.5">
+              <button
+                type="button"
+                onClick={() => setShowDetails((v) => !v)}
+                className="flex items-center gap-1 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
+              >
+                <span className="truncate max-w-[240px]">
+                  to {selectedEmail.toRecipients[0] === currentUser.email ? 'me' : selectedEmail.toRecipients[0] || 'me'}
+                </span>
+                {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setReplyAllMode(false);
-                setIsReplyOpen(true);
-              }}
-              disabled={primaryReplyTo.length === 0}
-              title="Reply"
-              aria-label="Quick reply"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface disabled:opacity-40 cursor-pointer"
-            >
-              <Reply className="w-[18px] h-[18px]" strokeWidth={2} />
-            </button>
-            <button
-              type="button"
-              onClick={handleForward}
-              title="Forward"
-              aria-label="Quick forward"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
-            >
-              <Forward className="w-[18px] h-[18px]" strokeWidth={2} />
-            </button>
+              {senderAddr && senderAddr !== extractEmailAddress(currentUser.email) && (
+                <button
+                  type="button"
+                  onClick={() => void (isSenderBlocked ? unblockSender(senderAddr) : blockSender(senderAddr))}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                >
+                  <Ban className="w-3 h-3" />
+                  {isSenderBlocked ? 'Unblock sender' : 'Block sender'}
+                </button>
+              )}
+            </div>
+
+            {showDetails && (
+              <div className="mt-3 p-3.5 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container text-xs space-y-1.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <div><span className="font-semibold w-16 inline-block">From:</span> {selectedEmail.senderEmail}</div>
+                {selectedEmail.replyTo && (
+                  <div><span className="font-semibold w-16 inline-block">Reply-To:</span> {selectedEmail.replyTo}</div>
+                )}
+                <div><span className="font-semibold w-16 inline-block">To:</span> {selectedEmail.toRecipients.join(', ')}</div>
+                {selectedEmail.ccRecipients.length > 0 && (
+                  <div><span className="font-semibold w-16 inline-block">Cc:</span> {selectedEmail.ccRecipients.join(', ')}</div>
+                )}
+                <div><span className="font-semibold w-16 inline-block">Date:</span> {new Date(selectedEmail.timestamp).toLocaleString()}</div>
+              </div>
+            )}
           </div>
         </div>
 
-        {showDetails && (
-          <div className="mt-2.5 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/80 dark:border-dark-outline-variant/70 p-3 text-xs space-y-1.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            <div className="flex gap-2">
-              <span className="w-14 shrink-0 font-medium">From</span>
-              <span className="text-light-on-surface dark:text-dark-on-surface break-all">
-                {selectedEmail.senderName} • {selectedEmail.senderEmail}
-              </span>
-            </div>
-            <div className="flex gap-2">
-              <span className="w-14 shrink-0 font-medium">To</span>
-              <span className="text-light-on-surface dark:text-dark-on-surface break-all">
-                {selectedEmail.toRecipients.join(', ') || '(none)'}
-              </span>
-            </div>
-            {selectedEmail.ccRecipients.length > 0 && (
-              <div className="flex gap-2">
-                <span className="w-14 shrink-0 font-medium">Cc</span>
-                <span className="text-light-on-surface dark:text-dark-on-surface break-all">
-                  {selectedEmail.ccRecipients.join(', ')}
-                </span>
-              </div>
-            )}
-            <div className="flex gap-2">
-              <span className="w-14 shrink-0 font-medium">Date</span>
-              <span className="text-light-on-surface dark:text-dark-on-surface">
-                {fullDateLabel}, {timeLabel}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 pt-1 text-emerald-700 dark:text-card-mint">
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span className="font-medium">Standard encryption (TLS)</span>
-            </div>
+        {sanitized.hasBlockedImages && !allowExternalImages && (
+          <div className="mb-4 px-4 py-2.5 rounded-xl bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-between gap-3 text-xs">
+            <span className="inline-flex items-center gap-2 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <ImageIcon className="w-4 h-4 shrink-0" />
+              Remote images hidden to protect your privacy.
+            </span>
+            <button
+              type="button"
+              onClick={() => setAllowExternalImages(true)}
+              className="font-semibold text-light-primary dark:text-dark-primary hover:underline shrink-0 cursor-pointer"
+            >
+              Show images
+            </button>
           </div>
         )}
 
-        {/* Inner Content Card */}
-        <article className="mt-3 rounded-2xl border border-light-outline-variant/70 dark:border-dark-outline-variant/60 bg-light-surface-bright dark:bg-dark-surface-container overflow-hidden select-text">
-          {isLoadingSelected && !selectedEmail.bodyText && !selectedEmail.bodyHtml ? (
-            <div className="animate-pulse space-y-2.5 p-4" aria-busy="true" aria-label="Loading message">
-              <div className="h-3.5 w-2/3 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high" />
-              <div className="h-3 w-full rounded-full bg-light-surface-container dark:bg-dark-surface-container" />
-              <div className="h-3 w-3/4 rounded-full bg-light-surface-container dark:bg-dark-surface-container" />
-            </div>
-          ) : selectedEmail.bodyHtml ? (
-            <div className="w-full">
-              <iframe
-                title="Message body"
-                sandbox="allow-popups allow-popups-to-escape-sandbox"
-                srcDoc={buildSrcDoc(selectedEmail.bodyHtml, isDark)}
-                className="w-full block border-0 bg-light-surface-bright dark:bg-dark-surface-container"
-                style={{ height: `${baseIframeHeight + extraHeight}px`, minHeight: '56px' }}
-              />
-              {baseIframeHeight >= 600 && (
-                <div className="flex justify-end px-3.5 pb-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setExtraHeight((h) => h + 600)}
-                    className="text-[11px] font-semibold text-light-primary dark:text-card-mint hover:underline cursor-pointer"
-                  >
-                    Show more height (+600px)
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="whitespace-pre-wrap break-words p-3.5 sm:p-4 text-[15px] leading-[1.65] text-light-on-surface dark:text-dark-on-surface select-text">
-              {selectedEmail.bodyText || '(empty message)'}
-            </div>
-          )}
-        </article>
+        {sanitized.unsubscribeUrl && (
+          <div className="mb-4 px-4 py-2 rounded-xl border border-light-border/60 dark:border-dark-border/60 flex items-center justify-between gap-3 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <span>This sender included an unsubscribe link.</span>
+            <a
+              href={sanitized.unsubscribeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-light-primary dark:text-dark-primary hover:underline shrink-0"
+            >
+              Unsubscribe
+            </a>
+          </div>
+        )}
 
-        {/* Attachments inside card */}
+        {isLoadingSelected && !selectedEmail.bodyText && !selectedEmail.bodyHtml ? (
+          <div className="space-y-3 animate-pulse py-4 max-w-2xl">
+            <div className="h-3.5 w-3/4 rounded-full bg-light-surface-container dark:bg-dark-surface-container" />
+            <div className="h-3.5 w-full rounded-full bg-light-surface-container dark:bg-dark-surface-container" />
+            <div className="h-3.5 w-5/6 rounded-full bg-light-surface-container dark:bg-dark-surface-container" />
+          </div>
+        ) : sanitized.html ? (
+          <div className="mb-6">
+            <iframe
+              title="Message body"
+              sandbox="allow-popups allow-popups-to-escape-sandbox"
+              srcDoc={buildEmailSrcDoc(sanitized.html, theme === 'dark')}
+              className="w-full border-0 bg-transparent"
+              style={{ height: `${iframeHeight}px` }}
+            />
+            {iframeHeight >= 400 && (
+              <button
+                type="button"
+                onClick={() => setExtraHeight((h) => h + 600)}
+                className="mt-1 text-xs font-medium text-light-primary dark:text-dark-primary hover:underline cursor-pointer"
+              >
+                Show more space
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="mb-8 text-[15px] leading-[1.65] text-light-on-surface dark:text-dark-on-surface whitespace-pre-wrap break-words font-normal max-w-3xl">
+            {selectedEmail.bodyText || selectedEmail.snippet || '(Empty message)'}
+          </div>
+        )}
+
         {selectedEmail.attachments.length > 0 && (
-          <div className="mt-3 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/50 p-3">
-            <p className="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant mb-2">
-              {selectedEmail.attachments.length} attachment{selectedEmail.attachments.length > 1 ? 's' : ''}
+          <div className="mb-8 pt-4 border-t border-light-border/60 dark:border-dark-border/60">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1 flex items-center gap-1.5">
+              <Paperclip className="w-3.5 h-3.5" />
+              {selectedEmail.attachments.length} attachment{selectedEmail.attachments.length > 1 ? 's' : ''} mentioned in message
+            </h4>
+            <p className="text-[11px] text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 mb-3">
+              Attachment metadata only (R2 object storage is not configured on this deployment).
             </p>
-            <div className="flex flex-wrap gap-2">
-              {selectedEmail.attachments.map((att, i) => (
+            <div className="flex flex-wrap gap-2.5">
+              {selectedEmail.attachments.map((att, idx) => (
                 <div
-                  key={`${att.name}-${i}`}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-light-surface-container-high dark:bg-dark-surface-container-high text-xs"
+                  key={idx}
+                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl border border-light-border dark:border-dark-border bg-light-surface-container/60 dark:bg-dark-surface-container/60 text-left"
                 >
-                  <Paperclip className="w-3.5 h-3.5 text-light-primary dark:text-card-mint" />
-                  <span className="font-medium text-light-on-surface dark:text-dark-on-surface truncate max-w-[200px]">
-                    {att.name}
-                  </span>
-                  <span className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono">
-                    {att.size}
-                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface truncate max-w-[200px]">
+                      {att.name}
+                    </p>
+                    <p className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {att.size} · {att.type}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-[11px] text-light-outline dark:text-dark-outline">
-              Attachment files are not stored yet. Only their names and sizes are shown.
-            </p>
           </div>
         )}
-      </section>
 
-      {/* Bottom Reply / Reply All / Forward Pill Bar */}
-      <footer className="px-3 sm:px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        {!isReplyOpen ? (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setReplyAllMode(false);
-                setIsReplyOpen(true);
-              }}
-              disabled={primaryReplyTo.length === 0}
-              className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-card-mint text-on-card-mint font-semibold text-[14px] hover:opacity-95 transition-opacity disabled:opacity-50 cursor-pointer"
-            >
-              <Reply className="w-4 h-4" strokeWidth={2} />
-              <span>Reply</span>
-            </button>
-
-            {hasMultipleRecipients && (
-              <button
-                type="button"
-                onClick={() => {
-                  setReplyAllMode(true);
-                  setIsReplyOpen(true);
-                }}
-                className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-semibold text-[14px] hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
-              >
-                <ReplyAll className="w-4 h-4" strokeWidth={2} />
-                <span>Reply all</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleForward}
-              className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-semibold text-[14px] hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
-            >
-              <Forward className="w-4 h-4" strokeWidth={2} />
-              <span>Forward</span>
-            </button>
-          </div>
-        ) : (
-          <div className="rounded-[24px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                {replyAllMode ? 'Reply all to ' : 'Reply to '}
-                <span className="font-semibold text-light-on-surface dark:text-dark-on-surface">
-                  {activeReplyTargets.join(', ')}
+        {isReplyOpen ? (
+          <div className="mt-6 rounded-[24px] border border-light-border dark:border-dark-border bg-light-surface-container/50 dark:bg-dark-surface-container/40 p-4">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant min-w-0">
+                <CornerUpLeft className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  {replyAllMode ? 'Reply all to ' : 'Reply to '}
+                  <strong className="text-light-on-surface dark:text-dark-on-surface">
+                    {[...activeRecipients.to, ...activeRecipients.cc].join(', ')}
+                  </strong>
                 </span>
-              </p>
+              </div>
               <button
                 type="button"
-                onClick={handlePopOutReply}
-                title="Open in full composer"
-                aria-label="Open in full composer"
-                className="p-1.5 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+                onClick={() => handlePopOutReply(replyAllMode)}
+                className="p-1.5 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+                title="Pop out reply"
+                aria-label="Pop out reply"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
               </button>
@@ -457,16 +366,16 @@ export const EmailDetail: React.FC = () => {
             <textarea
               value={replyBody}
               onChange={(e) => setReplyBody(e.target.value)}
+              placeholder="Write your reply..."
               rows={4}
               autoFocus
-              placeholder="Write your reply..."
-              className="w-full p-3 rounded-2xl bg-light-surface-bright dark:bg-dark-surface-container-low text-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+              className="w-full bg-transparent text-sm text-light-on-surface dark:text-dark-on-surface outline-none resize-none placeholder:text-light-on-surface-variant/60 dark:placeholder:text-dark-on-surface-variant/60"
             />
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center justify-end gap-2 mt-3 pt-2 border-t border-light-border/40 dark:border-dark-border/40">
               <button
                 type="button"
                 onClick={() => setIsReplyOpen(false)}
-                className="px-4 py-2 text-xs font-semibold rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface hover:opacity-90 cursor-pointer"
+                className="px-4 py-1.5 rounded-full text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer"
               >
                 Cancel
               </button>
@@ -474,14 +383,54 @@ export const EmailDetail: React.FC = () => {
                 type="button"
                 onClick={() => void handleSendReply()}
                 disabled={isSendingReply || !replyBody.trim()}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-card-mint text-on-card-mint text-xs font-semibold hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-1.5 px-5 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-xs font-semibold hover:opacity-90 disabled:opacity-45 cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5" /> {isSendingReply ? 'Sending…' : 'Send'}
+                <Send className="w-3.5 h-3.5" />
+                {isSendingReply ? 'Sending...' : 'Send'}
               </button>
             </div>
           </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3 mt-6">
+            <button
+              type="button"
+              onClick={() => {
+                setReplyAllMode(false);
+                setIsReplyOpen(true);
+              }}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-light-border dark:border-dark-border text-sm font-medium text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors cursor-pointer"
+            >
+              <CornerUpLeft className="w-4 h-4" />
+              Reply
+            </button>
+            {hasMultipleRecipients && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReplyAllMode(true);
+                  setIsReplyOpen(true);
+                }}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-light-border dark:border-dark-border text-sm font-medium text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors cursor-pointer"
+              >
+                <ReplyAll className="w-4 h-4" />
+                Reply all
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleForward}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-light-border dark:border-dark-border text-sm font-medium text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors cursor-pointer"
+            >
+              <Forward className="w-4 h-4" />
+              Forward
+            </button>
+          </div>
         )}
-      </footer>
+      </div>
+
+      {showHeadersModal && (
+        <RawHeadersModal email={selectedEmail} onClose={() => setShowHeadersModal(false)} />
+      )}
     </div>
   );
 };

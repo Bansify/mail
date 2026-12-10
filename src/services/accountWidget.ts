@@ -39,6 +39,10 @@ const LOAD_TIMEOUT_MS = 5000;
 let loaded: AccountWidget | null = null;
 let inFlight: { url: string; promise: Promise<AccountWidget | null> } | null = null;
 let lastError: string | null = null;
+let lastFailedAt = 0;
+let lastFailedUrl: string | null = null;
+
+const FAILURE_COOLDOWN_MS = 30_000;
 
 /**
  * The object the widget registers itself on. In a browser that is `globalThis`
@@ -130,7 +134,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * Loads the widget once. Repeated calls share the same promise, so a click while
  * the preload is still running waits for that request instead of starting another.
  */
-export function loadAccountWidget(accountsWebOrigin: string): Promise<AccountWidget | null> {
+export function loadAccountWidget(accountsWebOrigin: string, force = false): Promise<AccountWidget | null> {
   const already = loadedAccountWidget();
   if (already) {
     loaded = already;
@@ -139,22 +143,32 @@ export function loadAccountWidget(accountsWebOrigin: string): Promise<AccountWid
 
   const url = accountWidgetUrl(accountsWebOrigin);
   if (inFlight && inFlight.url === url) return inFlight.promise;
+  if (!force && lastError && lastFailedUrl === url && Date.now() - lastFailedAt < FAILURE_COOLDOWN_MS) {
+    return Promise.resolve(null);
+  }
 
   lastError = null;
+  lastFailedUrl = null;
   const promise = withTimeout(import(/* @vite-ignore */ url), LOAD_TIMEOUT_MS)
     .then((mod) => {
       const api = usable(mod);
       if (!api) {
         lastError = 'The account widget loaded but exported no menu.';
+        lastFailedAt = Date.now();
+        lastFailedUrl = url;
         return null;
       }
       loaded = api;
+      lastFailedAt = 0;
+      lastFailedUrl = null;
       return api;
     })
     .catch((err: unknown) => {
       // Offline, blocked by a proxy, or Accounts is redeploying: keep the sheet
       // usable with the local fallback instead of failing the click.
       lastError = err instanceof Error ? err.message : 'The account widget could not be loaded.';
+      lastFailedAt = Date.now();
+      lastFailedUrl = url;
       return null;
     })
     .finally(() => {
@@ -186,9 +200,10 @@ export type OpenAccountWidgetResult =
 export async function openAccountWidget(
   accountsWebOrigin: string,
   state: unknown,
-  opts: unknown
+  opts: unknown,
+  forceRetry = false
 ): Promise<OpenAccountWidgetResult> {
-  const api = await loadAccountWidget(accountsWebOrigin);
+  const api = await loadAccountWidget(accountsWebOrigin, forceRetry);
   if (!api) {
     return { ok: false, reason: 'not_loaded', message: lastError ?? 'The account widget is unavailable.' };
   }
@@ -221,6 +236,8 @@ export function resetAccountWidgetForTests(): void {
   loaded = null;
   inFlight = null;
   lastError = null;
+  lastFailedAt = 0;
+  lastFailedUrl = null;
   for (const key of WIDGET_GLOBAL_KEYS) {
     delete menuGlobal()[key];
     delete (globalThis as WidgetGlobal)[key];

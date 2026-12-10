@@ -25,6 +25,10 @@ export async function sendViaCloudflare(binding: EmailBinding, mail: OutboundMai
   };
   if (mail.cc.length) message.cc = mail.cc;
   if (mail.bcc.length) message.bcc = mail.bcc;
+  const headers: Record<string, string> = {};
+  if (mail.inReplyTo) headers['In-Reply-To'] = mail.inReplyTo;
+  if (mail.references) headers.References = mail.references;
+  if (Object.keys(headers).length) message.headers = headers;
 
   try {
     const result = await binding.send(message);

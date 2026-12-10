@@ -7,7 +7,13 @@
 // =============================================================================
 
 import { createContext } from 'react';
-import type { ComposeData, EmailFolder, EmailMessage, UserProfile } from '../types/email';
+import type {
+  ComposeData,
+  EmailFolder,
+  EmailMessage,
+  MailUserPreferences,
+  UserProfile,
+} from '../types/email';
 import type {
   AccountSummary,
   MailboxSettings,
@@ -35,7 +41,14 @@ export const EMPTY_FILTER: SearchFilterOptions = {
 export interface ToastInfo {
   id: string;
   message: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }
+
+export type PendingDeleteConfirm =
+  | { kind: 'messages'; ids: string[] }
+  | { kind: 'empty_trash' }
+  | null;
 
 export interface ComposeState {
   isOpen: boolean;
@@ -77,6 +90,9 @@ export interface MailContextType {
   setSelectedEmailId: (id: string | null) => void;
   selectedEmail: EmailMessage | null;
   isLoadingSelected: boolean;
+  stepSelectedEmail: (delta: -1 | 1) => void;
+  canStepPrev: boolean;
+  canStepNext: boolean;
   selectedIds: string[];
   toggleSelectId: (id: string) => void;
   selectAllIds: (ids: string[]) => void;
@@ -85,10 +101,18 @@ export interface MailContextType {
   toggleStar: (id: string) => void;
   markAsRead: (ids: string[], isRead: boolean) => void;
   archiveEmails: (ids: string[]) => void;
+  moveToSpam: (ids: string[]) => void;
+  markNotSpam: (ids: string[]) => void;
   /** Moves archived or trashed messages back to Inbox. */
   restoreEmails: (ids: string[]) => void;
   /** In Inbox/Sent/Drafts/Archive: move to Trash. In Trash: delete forever. */
   deleteEmails: (ids: string[]) => void;
+  /** Opens confirmation when permanently deleting from Trash/Spam or moves to Trash elsewhere. */
+  requestDeleteEmails: (ids: string[]) => void;
+  requestEmptyTrash: () => void;
+  pendingDeleteConfirm: PendingDeleteConfirm;
+  confirmPendingDelete: () => void;
+  cancelPendingDelete: () => void;
   /** Permanently purges all messages in Trash. */
   emptyTrash: () => Promise<void>;
   /** Opens a draft using the detail cache + ETag revalidation. */
@@ -96,6 +120,7 @@ export interface MailContextType {
 
   sendEmail: (data: ComposeData) => Promise<boolean>;
   saveDraft: (data: ComposeData) => void;
+  flushDraftNow: (data?: ComposeData) => Promise<void>;
 
   // Compose modal state
   composeState: ComposeState;
@@ -120,12 +145,18 @@ export interface MailContextType {
   splitView: 'none' | 'vertical' | 'horizontal';
   setSplitView: (mode: 'none' | 'vertical' | 'horizontal') => void;
 
-  // Mailbox storage + retention (Cloudflare D1)
+  // Mailbox storage + retention + user preferences (Cloudflare D1)
   mailboxSettings: MailboxSettings | null;
   isLoadingSettings: boolean;
   settingsError: string | null;
   refreshSettings: () => void;
   saveRetentionLimit: (limit: RetentionLimit) => Promise<boolean>;
+  userPreferences: MailUserPreferences;
+  updateUserPreferences: (patch: Partial<MailUserPreferences>) => Promise<boolean>;
+  blockSender: (email: string) => Promise<void>;
+  unblockSender: (email: string) => Promise<void>;
+  isKeyboardHelpOpen: boolean;
+  setIsKeyboardHelpOpen: (open: boolean) => void;
 
   // Signed-in user (from the Accounts session, via the Worker)
   currentUser: UserProfile;
@@ -162,7 +193,7 @@ export interface MailContextType {
   // Notifications
   toast: ToastInfo | null;
   dismissToast: () => void;
-  showToast: (message: string) => void;
+  showToast: (message: string, action?: { label: string; onClick: () => void }) => void;
 }
 
 export const MailContext = createContext<MailContextType | null>(null);

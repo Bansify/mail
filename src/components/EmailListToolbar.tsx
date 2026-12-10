@@ -13,6 +13,8 @@ import {
   X,
   Archive,
   ChevronDown,
+  ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
 
@@ -22,6 +24,7 @@ export const FOLDER_TITLES: Record<string, string> = {
   sent: 'Sent',
   drafts: 'Drafts',
   archive: 'Archive',
+  spam: 'Spam',
   trash: 'Trash',
 };
 
@@ -34,8 +37,10 @@ export const EmailListToolbar: React.FC = () => {
     selectAllIds,
     clearSelection,
     markAsRead,
-    deleteEmails,
+    requestDeleteEmails,
     archiveEmails,
+    moveToSpam,
+    markNotSpam,
     restoreEmails,
     refreshEmails,
     splitView,
@@ -74,6 +79,9 @@ export const EmailListToolbar: React.FC = () => {
 
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
+    Boolean(searchFilter.from.trim()) ||
+    Boolean(searchFilter.to.trim()) ||
+    Boolean(searchFilter.subject.trim()) ||
     Boolean(searchFilter.unreadOnly) ||
     Boolean(searchFilter.starredOnly) ||
     Boolean(searchFilter.hasAttachment);
@@ -94,8 +102,14 @@ export const EmailListToolbar: React.FC = () => {
   };
 
   const isTrash = currentFolder === 'trash';
+  const isSpam = currentFolder === 'spam';
   const isArchive = currentFolder === 'archive';
-  const trashLabel = isTrash ? 'Delete forever' : 'Move to Trash';
+  const trashLabel = isTrash || isSpam ? 'Delete forever' : 'Move to Trash';
+
+  const cycleSplitView = () => {
+    const next = splitView === 'none' ? 'vertical' : splitView === 'vertical' ? 'horizontal' : 'none';
+    setSplitView(next);
+  };
 
   if (anySelected) {
     return (
@@ -112,7 +126,17 @@ export const EmailListToolbar: React.FC = () => {
           <span className="text-sm font-semibold tabular-nums">{selectedIds.length} selected</span>
         </div>
         <div className="flex items-center gap-1">
-          {(isArchive || isTrash) && (
+          {isSpam ? (
+            <button
+              type="button"
+              onClick={() => markNotSpam(selectedIds)}
+              className="p-2 rounded-full hover:bg-white/15 text-card-mint cursor-pointer"
+              title="Not spam"
+              aria-label="Not spam"
+            >
+              <ShieldCheck className="w-4 h-4" />
+            </button>
+          ) : (isArchive || isTrash) && (
             <button
               type="button"
               onClick={() => restoreEmails(selectedIds)}
@@ -141,7 +165,7 @@ export const EmailListToolbar: React.FC = () => {
           >
             <Mail className="w-4 h-4" />
           </button>
-          {!isArchive && !isTrash && (
+          {!isArchive && !isTrash && !isSpam && (
             <button
               type="button"
               onClick={() => archiveEmails(selectedIds)}
@@ -152,9 +176,20 @@ export const EmailListToolbar: React.FC = () => {
               <Archive className="w-4 h-4" />
             </button>
           )}
+          {!isSpam && !isTrash && (
+            <button
+              type="button"
+              onClick={() => moveToSpam(selectedIds)}
+              className="p-2 rounded-full hover:bg-white/15 text-white cursor-pointer"
+              title="Report spam"
+              aria-label="Report spam"
+            >
+              <ShieldAlert className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => deleteEmails(selectedIds)}
+            onClick={() => requestDeleteEmails(selectedIds)}
             className="p-2 rounded-full hover:bg-white/15 text-card-rose cursor-pointer"
             title={trashLabel}
             aria-label={trashLabel}
@@ -245,15 +280,16 @@ export const EmailListToolbar: React.FC = () => {
         <button
           type="button"
           onClick={() => setSearchFilter({ ...searchFilter, hasAttachment: !searchFilter.hasAttachment })}
-          className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
             searchFilter.hasAttachment
               ? 'bg-light-primary-container dark:bg-dark-primary-container text-white border-transparent'
               : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant/70 dark:border-dark-outline-variant/70 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
           }`}
-          title="Filter messages with attachments"
+          title="Filter messages with attachment metadata"
+          aria-pressed={searchFilter.hasAttachment}
         >
           <Paperclip className="w-3 h-3" />
-          <span>Files</span>
+          <span className="hidden sm:inline">Files</span>
         </button>
 
         {hasActiveFilters && (
@@ -269,14 +305,14 @@ export const EmailListToolbar: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => setSplitView(splitView === 'vertical' ? 'none' : 'vertical')}
+          onClick={cycleSplitView}
           className={`hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors cursor-pointer ${
-            splitView === 'vertical'
+            splitView !== 'none'
               ? 'bg-light-primary-container text-white border-transparent dark:bg-dark-primary-container'
               : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant/70 dark:border-dark-outline-variant/70 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
           }`}
-          title="Toggle vertical reading pane"
-          aria-label="Toggle vertical reading pane"
+          title={`Split reading pane: ${splitView}`}
+          aria-label="Cycle split reading pane"
         >
           <Columns className="w-4 h-4" />
         </button>

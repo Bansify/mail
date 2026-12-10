@@ -1,401 +1,371 @@
-import React, { useState, useEffect } from 'react';
-import {
-  X,
-  Minus,
-  Maximize2,
-  Minimize2,
-  Send,
-  Trash2,
-  ArrowLeft,
-} from 'lucide-react';
+// =============================================================================
+// Full-height compose window (bottom-right sheet on desktop, fullscreen on mobile).
+// =============================================================================
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, Maximize2, Minimize2, Send, Trash2, X } from 'lucide-react';
 import { useMail } from '../context/MailContext';
-import { ScallopBadge, StarburstEmblem } from './RailBits';
+import { collectRecentContacts, parseRecipientTokens } from '../lib/addressBook';
+import { ComposeFormatToolbar, RecipientFieldRow, renderSimpleBodyHtml } from './ComposeFields';
 
 export const ComposeModal: React.FC = () => {
   const {
     composeState,
     closeCompose,
+    discardCompose,
     minimizeCompose,
     maximizeCompose,
     setComposeData,
     sendEmail,
     saveDraft,
-    discardCompose,
+    flushDraftNow,
+    emails,
     currentUser,
+    userPreferences,
     showToast,
   } = useMail();
 
   const [toInput, setToInput] = useState('');
-  const [showCc, setShowCc] = useState(false);
-  const [showBcc, setShowBcc] = useState(false);
   const [ccInput, setCcInput] = useState('');
   const [bccInput, setBccInput] = useState('');
+  const [showCc, setShowCc] = useState(false);
+  const [showBcc, setShowBcc] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [recipientError, setRecipientError] = useState<string | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
 
-  const { data, isOpen, isMinimized, isMaximized } = composeState;
+  const recentContacts = useMemo(
+    () => collectRecentContacts(emails, currentUser.email),
+    [emails, currentUser.email]
+  );
 
-  // Automatically reveal Cc / Bcc rows if a reopened draft already has recipients there.
   useEffect(() => {
-    if (!isOpen) return;
-    if (data.cc.length > 0) setShowCc(true);
-    if (data.bcc.length > 0) setShowBcc(true);
-  }, [isOpen, data.cc.length, data.bcc.length]);
-
-  // Auto-save draft on changes (every 2 seconds)
-  useEffect(() => {
-    if (!isOpen) return;
-    const timer = setTimeout(() => {
-      saveDraft(data);
-    }, 2000);
-    return () => clearTimeout(timer);
-  }, [data, isOpen, saveDraft]);
-
-  if (!isOpen) return null;
-
-  const handleAddRecipient = (type: 'to' | 'cc' | 'bcc', value: string) => {
-    const clean = value.trim().replace(/,/g, '');
-    if (!clean) return;
-
-    if (type === 'to') {
-      if (!data.to.includes(clean)) {
-        setComposeData({ ...data, to: [...data.to, clean] });
-      }
-      setToInput('');
-    } else if (type === 'cc') {
-      if (!data.cc.includes(clean)) {
-        setComposeData({ ...data, cc: [...data.cc, clean] });
-      }
-      setCcInput('');
-    } else if (type === 'bcc') {
-      if (!data.bcc.includes(clean)) {
-        setComposeData({ ...data, bcc: [...data.bcc, clean] });
-      }
-      setBccInput('');
-    }
-  };
-
-  const handleRemoveRecipient = (type: 'to' | 'cc' | 'bcc', val: string) => {
-    if (type === 'to') {
-      setComposeData({ ...data, to: data.to.filter((t) => t !== val) });
-    } else if (type === 'cc') {
-      setComposeData({ ...data, cc: data.cc.filter((t) => t !== val) });
-    } else if (type === 'bcc') {
-      setComposeData({ ...data, bcc: data.bcc.filter((t) => t !== val) });
-    }
-  };
-
-  const handleSend = async () => {
-    const finalTo = [...data.to];
-    const cleanTo = toInput.trim().replace(/,/g, '');
-    if (cleanTo && !finalTo.includes(cleanTo)) {
-      finalTo.push(cleanTo);
-    }
-
-    const finalCc = [...data.cc];
-    const cleanCc = ccInput.trim().replace(/,/g, '');
-    if (cleanCc && !finalCc.includes(cleanCc)) {
-      finalCc.push(cleanCc);
-    }
-
-    const finalBcc = [...data.bcc];
-    const cleanBcc = bccInput.trim().replace(/,/g, '');
-    if (cleanBcc && !finalBcc.includes(cleanBcc)) {
-      finalBcc.push(cleanBcc);
-    }
-
-    if (finalTo.length === 0) {
-      showToast('Please specify at least one recipient.');
-      return;
-    }
-
+    setShowCc(composeState.data.cc.length > 0);
+    setShowBcc(composeState.data.bcc.length > 0);
     setToInput('');
     setCcInput('');
     setBccInput('');
-    setIsSending(true);
-    await sendEmail({
-      ...data,
-      to: finalTo,
-      cc: finalCc,
-      bcc: finalBcc,
-    });
-    setIsSending(false);
+    setRecipientError(null);
+    setShowPreview(false);
+  }, [composeState.isOpen, composeState.data.id]);
+
+  useEffect(() => {
+    if (!composeState.isOpen) return;
+    const { to, cc, bcc, subject, body } = composeState.data;
+    if (to.length === 0 && cc.length === 0 && bcc.length === 0 && !subject.trim() && !body.trim()) return;
+    const timer = setTimeout(() => saveDraft(composeState.data), 2000);
+    return () => clearTimeout(timer);
+  }, [composeState.isOpen, composeState.data, saveDraft]);
+
+  useEffect(() => {
+    if (!composeState.isOpen) return;
+    const { to, subject, body } = composeState.data;
+    const isDirty = to.length > 0 || Boolean(subject.trim()) || Boolean(body.trim());
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [composeState.isOpen, composeState.data]);
+
+  const { isOpen, isMinimized, isMaximized, data } = composeState;
+
+  const commitRecipientTokens = (field: 'to' | 'cc' | 'bcc', raw: string): string[] | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return data[field];
+    const { valid, invalid } = parseRecipientTokens(trimmed);
+    if (invalid.length > 0) {
+      setRecipientError(`Invalid email address: ${invalid[0]}`);
+      return null;
+    }
+    setRecipientError(null);
+    const merged = [...data[field]];
+    for (const addr of valid) {
+      if (!merged.includes(addr)) merged.push(addr);
+    }
+    setComposeData({ ...data, [field]: merged });
+    if (field === 'to') setToInput('');
+    if (field === 'cc') setCcInput('');
+    if (field === 'bcc') setBccInput('');
+    return merged;
   };
+
+  const handleCloseAndFlush = () => {
+    void flushDraftNow(data);
+    closeCompose();
+  };
+
+  const handleRemoveRecipient = (field: 'to' | 'cc' | 'bcc', email: string) => {
+    setComposeData({ ...data, [field]: data[field].filter((e) => e !== email) });
+  };
+
+  const applyWrap = (before: string, after: string, placeholderText: string) => {
+    const el = bodyRef.current;
+    const start = el ? el.selectionStart : data.body.length;
+    const end = el ? el.selectionEnd : data.body.length;
+    const selected = data.body.slice(start, end) || placeholderText;
+    const next = data.body.slice(0, start) + before + selected + after + data.body.slice(end);
+    setComposeData({ ...data, body: next });
+    setTimeout(() => {
+      if (bodyRef.current) {
+        bodyRef.current.focus();
+        bodyRef.current.setSelectionRange(start + before.length, start + before.length + selected.length);
+      }
+    }, 0);
+  };
+
+  const handleSend = async () => {
+    const nextTo = commitRecipientTokens('to', toInput);
+    if (!nextTo) return;
+    const nextCc = commitRecipientTokens('cc', ccInput);
+    if (!nextCc) return;
+    const nextBcc = commitRecipientTokens('bcc', bccInput);
+    if (!nextBcc) return;
+
+    if (nextTo.length === 0) {
+      setRecipientError('Please add at least one valid recipient.');
+      return;
+    }
+
+    const payload = {
+      ...data,
+      to: nextTo,
+      cc: nextCc,
+      bcc: nextBcc,
+      bodyHtml: renderSimpleBodyHtml(data.body),
+    };
+    setIsSending(true);
+    try {
+      const ok = await sendEmail(payload);
+      if (ok) {
+        setToInput('');
+        setCcInput('');
+        setBccInput('');
+      }
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  if (isMinimized) {
+    return (
+      <div className="fixed bottom-0 right-4 sm:right-8 z-50 w-72 bg-light-surface-container-high dark:bg-dark-surface-container-high rounded-t-2xl shadow-xl border border-b-0 border-light-border dark:border-dark-border flex items-center justify-between px-4 py-2.5">
+        <button
+          type="button"
+          onClick={minimizeCompose}
+          className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface truncate flex-1 text-left cursor-pointer"
+        >
+          {data.subject || 'New message'}
+        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={minimizeCompose}
+            className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            aria-label="Restore compose"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleCloseAndFlush}
+            className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            aria-label="Close compose"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`fixed z-50 transition-all duration-200 shadow-2xl border border-light-outline-variant/60 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface flex flex-col inset-0 sm:inset-auto ${
+      role="dialog"
+      aria-modal="true"
+      aria-label={data.subject ? `Compose: ${data.subject}` : 'New message'}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !isSending) handleCloseAndFlush();
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isSending) {
+          e.preventDefault();
+          void handleSend();
+        }
+      }}
+      className={`fixed z-50 bg-light-surface dark:bg-dark-surface flex flex-col overflow-hidden transition-all duration-200 ${
         isMaximized
-          ? 'sm:inset-5 sm:rounded-[28px] sm:overflow-hidden'
-          : isMinimized
-          ? 'sm:bottom-0 sm:right-20 sm:w-80 sm:h-13 sm:rounded-t-[22px] sm:overflow-hidden'
-          : 'sm:bottom-0 sm:right-20 sm:w-[600px] sm:h-[580px] sm:rounded-t-[28px] sm:overflow-hidden'
+          ? 'inset-0 sm:inset-6 sm:rounded-[28px] sm:shadow-2xl sm:border sm:border-light-border sm:dark:border-dark-border'
+          : 'inset-0 sm:inset-auto sm:bottom-0 sm:right-8 sm:w-[560px] sm:h-[620px] sm:max-h-[85vh] sm:rounded-t-[24px] sm:shadow-2xl sm:border sm:border-b-0 sm:border-light-border sm:dark:border-dark-border'
       }`}
     >
-      {/* Expressive Mobile Top Bar (12-scallop Back + Pill Header + Discard) */}
-      <div className="relative z-10 sm:hidden px-3.5 pt-3 pb-2 flex items-center gap-2.5 select-none shrink-0">
-        <button
-          type="button"
-          onClick={closeCompose}
-          className="relative w-12 h-12 shrink-0 flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:opacity-90 cursor-pointer"
-          aria-label="Back"
-        >
-          <ScallopBadge className="absolute inset-0 w-full h-full text-light-surface-container dark:text-dark-surface-container" />
-          <ArrowLeft className="relative z-10 w-5 h-5" strokeWidth={2.1} />
-        </button>
+      <datalist id="bansify-recent-contacts">
+        {recentContacts.map((c) => (
+          <option key={c.email} value={c.email}>
+            {c.name ? `${c.name} <${c.email}>` : c.email}
+          </option>
+        ))}
+      </datalist>
 
-        <div className="flex-1 min-w-0 h-12 px-4 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2 overflow-hidden">
-          <div className="min-w-0">
-            <span className="block text-[16px] font-bold text-light-on-surface dark:text-dark-on-surface truncate">
-              {data.subject ? data.subject : 'Compose'}
-            </span>
-          </div>
-          <StarburstEmblem className="w-7 h-7 text-light-surface-container-high dark:text-dark-surface-container-high opacity-85 shrink-0" />
-        </div>
-
-        <button
-          type="button"
-          onClick={discardCompose}
-          className="w-11 h-11 shrink-0 rounded-full bg-rose-500/10 dark:bg-card-rose/15 border border-rose-500/30 dark:border-card-rose/35 flex items-center justify-center text-rose-600 dark:text-card-rose hover:opacity-90 cursor-pointer"
-          aria-label="Discard draft"
-          title="Discard draft"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Desktop Dock Header */}
-      <div
-        className="relative z-10 hidden sm:flex h-13 px-4 bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline-variant/60 dark:border-dark-outline-variant/40 items-center justify-between cursor-pointer select-none shrink-0"
-        onClick={isMinimized ? minimizeCompose : undefined}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="relative w-7 h-7 flex items-center justify-center shrink-0">
-            <ScallopBadge
-              bordered={false}
-              className="absolute inset-0 w-full h-full text-card-mint"
-            />
-            <Send className="relative z-10 w-3.5 h-3.5 text-on-card-mint" />
-          </span>
-          <span className="text-sm font-bold text-light-on-surface dark:text-dark-on-surface truncate">
-            {data.subject ? data.subject : 'New Message'}
+      <div className="px-4 sm:px-5 pt-4 pb-3 flex items-center justify-between shrink-0 bg-light-surface-container-high dark:bg-dark-surface-container-high">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCloseAndFlush}
+            className="sm:hidden w-9 h-9 rounded-full flex items-center justify-center text-light-on-surface dark:text-dark-on-surface cursor-pointer"
+            aria-label="Back"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <span className="text-lg sm:text-base font-medium text-light-on-surface dark:text-dark-on-surface">
+            {data.subject ? data.subject : 'New message'}
           </span>
         </div>
 
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              minimizeCompose();
-            }}
-            className="p-1.5 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
-            aria-label="Minimize"
+            onClick={minimizeCompose}
+            className="hidden sm:flex p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+            title="Minimize"
+            aria-label="Minimize compose"
           >
-            <Minus className="w-3.5 h-3.5" />
+            <Minimize2 className="w-4 h-4" />
           </button>
-
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              maximizeCompose();
-            }}
-            className="p-1.5 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
-            aria-label={isMaximized ? 'Restore size' : 'Maximize'}
+            onClick={maximizeCompose}
+            className="hidden sm:flex p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+            title={isMaximized ? 'Default view' : 'Full screen'}
+            aria-label="Toggle fullscreen compose"
           >
-            {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <Maximize2 className="w-4 h-4" />
           </button>
-
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              closeCompose();
-            }}
-            className="p-1.5 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
-            aria-label="Close"
+            onClick={handleCloseAndFlush}
+            className="hidden sm:flex p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer"
+            title="Save and close"
+            aria-label="Save and close"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Compose Form Body */}
-      <div
-        className={`relative z-10 flex-1 min-h-0 flex-col overflow-y-auto overscroll-contain px-3.5 sm:px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] gap-3 ${
-          isMinimized ? 'flex sm:hidden' : 'flex'
-        }`}
-      >
-        {/* Grouped Segmented Header Cards (From / To / Cc / Bcc / Subject) */}
-        <div className="flex flex-col gap-[2px] rounded-[20px] overflow-hidden shrink-0">
-          {/* From row */}
-          <div className="flex items-center justify-between px-4 py-2.5 bg-light-surface-container dark:bg-dark-surface-container rounded-t-[20px] rounded-b-[4px] text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant font-semibold w-12 shrink-0">
-                From
-              </span>
-              <span className="font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
-                {currentUser.email}
-              </span>
-            </div>
-            <span className="px-2 py-0.5 rounded-full bg-card-purple text-on-card-purple font-mono text-[10px] font-bold shrink-0">
-              Bansify
-            </span>
+      <div className="flex-1 flex flex-col px-4 py-3 gap-3 overflow-y-auto">
+        {recipientError && (
+          <div role="alert" className="px-3 py-2 rounded-xl bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs font-medium">
+            {recipientError}
           </div>
+        )}
 
-          {/* To field */}
-          <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 bg-light-surface-container dark:bg-dark-surface-container rounded-[4px] min-h-[46px]">
-            <span className="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant w-12 shrink-0">
-              To
-            </span>
-
-            {data.to.map((recipient) => (
-              <span
-                key={recipient}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-card-blue text-on-card-blue text-xs font-semibold"
+        <RecipientFieldRow
+          label="To"
+          recipients={data.to}
+          inputValue={toInput}
+          placeholder={data.to.length === 0 ? 'Add recipients' : ''}
+          invalid={Boolean(recipientError)}
+          onInputChange={(val) => {
+            setToInput(val);
+            if (recipientError) setRecipientError(null);
+          }}
+          onCommit={(raw) => commitRecipientTokens('to', raw)}
+          onRemove={(email) => handleRemoveRecipient('to', email)}
+          trailing={
+            <div className="flex items-center gap-1 text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <button
+                type="button"
+                onClick={() => setShowCc((v) => !v)}
+                className="px-2 py-1 rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
               >
-                {recipient}
-                <button
-                  type="button"
-                  onClick={() => handleRemoveRecipient('to', recipient)}
-                  className="cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            ))}
-
-            <input
-              type="email"
-              value={toInput}
-              onChange={(e) => setToInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ',') {
-                  e.preventDefault();
-                  handleAddRecipient('to', toInput);
-                }
-              }}
-              onBlur={() => handleAddRecipient('to', toInput)}
-              placeholder={data.to.length === 0 ? 'Recipients' : ''}
-              className="flex-1 min-w-[120px] bg-transparent text-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none"
-            />
-
-            <div className="flex items-center gap-1.5 text-xs font-semibold">
-              {!showCc && (
-                <button
-                  type="button"
-                  onClick={() => setShowCc(true)}
-                  className="px-2.5 py-1 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-card-mint cursor-pointer"
-                >
-                  Cc
-                </button>
-              )}
-              {!showBcc && (
-                <button
-                  type="button"
-                  onClick={() => setShowBcc(true)}
-                  className="px-2.5 py-1 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-card-mint cursor-pointer"
-                >
-                  Bcc
-                </button>
-              )}
+                {showCc ? 'Hide Cc' : 'Cc'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowBcc((v) => !v)}
+                className="px-2 py-1 rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              >
+                {showBcc ? 'Hide Bcc' : 'Bcc'}
+              </button>
             </div>
-          </div>
+          }
+        />
 
-          {/* Cc field */}
-          {showCc && (
-            <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 bg-light-surface-container dark:bg-dark-surface-container rounded-[4px] min-h-[44px]">
-              <span className="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant w-12 shrink-0">
-                Cc
-              </span>
-              {data.cc.map((recipient) => (
-                <span
-                  key={recipient}
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-card-purple text-on-card-purple text-xs font-semibold"
-                >
-                  {recipient}
-                  <button type="button" onClick={() => handleRemoveRecipient('cc', recipient)}>
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
-              <input
-                type="email"
-                value={ccInput}
-                onChange={(e) => setCcInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ',') {
-                    e.preventDefault();
-                    handleAddRecipient('cc', ccInput);
-                  }
-                }}
-                onBlur={() => handleAddRecipient('cc', ccInput)}
-                placeholder="Carbon copy"
-                className="flex-1 min-w-[120px] bg-transparent text-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none"
-              />
-            </div>
-          )}
+        {showCc && (
+          <RecipientFieldRow
+            label="Cc"
+            recipients={data.cc}
+            inputValue={ccInput}
+            placeholder="Cc recipients"
+            onInputChange={setCcInput}
+            onCommit={(raw) => commitRecipientTokens('cc', raw)}
+            onRemove={(email) => handleRemoveRecipient('cc', email)}
+          />
+        )}
 
-          {/* Bcc field */}
-          {showBcc && (
-            <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 bg-light-surface-container dark:bg-dark-surface-container rounded-[4px] min-h-[44px]">
-              <span className="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant w-12 shrink-0">
-                Bcc
-              </span>
-              {data.bcc.map((recipient) => (
-                <span
-                  key={recipient}
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-card-cyan text-on-card-cyan text-xs font-semibold"
-                >
-                  {recipient}
-                  <button type="button" onClick={() => handleRemoveRecipient('bcc', recipient)}>
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
-              <input
-                type="email"
-                value={bccInput}
-                onChange={(e) => setBccInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ',') {
-                    e.preventDefault();
-                    handleAddRecipient('bcc', bccInput);
-                  }
-                }}
-                onBlur={() => handleAddRecipient('bcc', bccInput)}
-                placeholder="Blind carbon copy"
-                className="flex-1 min-w-[120px] bg-transparent text-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none"
-              />
-            </div>
-          )}
+        {showBcc && (
+          <RecipientFieldRow
+            label="Bcc"
+            recipients={data.bcc}
+            inputValue={bccInput}
+            placeholder="Bcc recipients"
+            onInputChange={setBccInput}
+            onCommit={(raw) => commitRecipientTokens('bcc', raw)}
+            onRemove={(email) => handleRemoveRecipient('bcc', email)}
+          />
+        )}
 
-          {/* Subject field */}
-          <div className="flex items-center gap-2 px-4 py-3 bg-light-surface-container dark:bg-dark-surface-container rounded-t-[4px] rounded-b-[20px]">
-            <span className="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant w-12 shrink-0">
-              Subj
-            </span>
-            <input
-              type="text"
-              value={data.subject}
-              onChange={(e) => setComposeData({ ...data, subject: e.target.value })}
-              placeholder="Subject"
-              className="flex-1 bg-transparent text-sm font-semibold text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Spacious Body Editor Card */}
-        <div className="flex-1 min-h-[220px] rounded-[24px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/50 p-4 flex flex-col">
-          <textarea
-            value={data.body}
-            onChange={(e) => setComposeData({ ...data, body: e.target.value })}
-            placeholder="Compose email"
-            className="w-full flex-1 bg-transparent resize-none text-[15px] text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none leading-relaxed"
+        <div className="rounded-2xl bg-light-surface-container dark:bg-dark-surface-container px-4 py-3">
+          <input
+            type="text"
+            value={data.subject}
+            onChange={(e) => setComposeData({ ...data, subject: e.target.value })}
+            placeholder="Subject"
+            className="w-full bg-transparent text-sm font-medium text-light-on-surface dark:text-dark-on-surface outline-none placeholder:text-light-on-surface-variant/60 dark:placeholder:text-dark-on-surface-variant/60"
           />
         </div>
 
-        {/* Bottom Action Bar */}
+        <div className="flex-1 min-h-[200px] rounded-2xl bg-light-surface-container dark:bg-dark-surface-container px-4 py-3 flex flex-col">
+          <ComposeFormatToolbar
+            showSignatureInsert={Boolean(userPreferences.signature && !data.body.includes(userPreferences.signature))}
+            showPreview={showPreview}
+            onWrap={applyWrap}
+            onInsertSignature={() =>
+              setComposeData({
+                ...data,
+                body: `${data.body}${data.body.trim() ? '\n\n' : ''}-- \n${userPreferences.signature}`,
+              })
+            }
+            onTogglePreview={() => {
+              if (!data.body.trim() && !showPreview) {
+                showToast('Write a message to preview it');
+                return;
+              }
+              setShowPreview((v) => !v);
+            }}
+          />
+
+          <textarea
+            ref={bodyRef}
+            value={data.body}
+            onChange={(e) => setComposeData({ ...data, body: e.target.value })}
+            placeholder="Compose email"
+            className={`w-full flex-1 bg-transparent text-sm leading-relaxed text-light-on-surface dark:text-dark-on-surface outline-none resize-none placeholder:text-light-on-surface-variant/60 dark:placeholder:text-dark-on-surface-variant/60 ${
+              showPreview ? 'hidden' : ''
+            }`}
+          />
+          {showPreview && (
+            <div
+              className="w-full flex-1 text-sm leading-relaxed text-light-on-surface dark:text-dark-on-surface overflow-y-auto space-y-2"
+              dangerouslySetInnerHTML={{ __html: renderSimpleBodyHtml(data.body) }}
+            />
+          )}
+        </div>
+
         <div className="flex items-center justify-between gap-3 pt-1 shrink-0">
           <button
             type="button"

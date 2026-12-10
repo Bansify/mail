@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   CheckSquare,
   Star,
@@ -11,6 +11,8 @@ import { useMail } from '../context/MailContext';
 import { EmailMessage } from '../types/email';
 import { avatarPalette, groupedRowRadius, ScallopBadge } from './RailBits';
 import { EmailListToolbar, FOLDER_TITLES } from './EmailListToolbar';
+
+const folderScrollPositions = new Map<string, number>();
 
 function initialOf(name: string): string {
   const ch = name.trim().charAt(0);
@@ -30,7 +32,7 @@ export const EmailList: React.FC = () => {
     selectedIds,
     toggleSelectId,
     toggleStar,
-    emptyTrash,
+    requestEmptyTrash,
     openDraft,
     selectedEmailId,
     setSelectedEmailId,
@@ -40,14 +42,41 @@ export const EmailList: React.FC = () => {
     searchFilter,
   } = useMail();
 
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const saved = folderScrollPositions.get(currentFolder) ?? 0;
+    el.scrollTop = saved;
+  }, [currentFolder]);
+
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    const root = scrollContainerRef.current;
+    if (!sentinel || !root || !hasMore || isLoadingEmails || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMore();
+      },
+      { root, rootMargin: '180px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, isLoadingEmails, loadMore]);
+
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
+    Boolean(searchFilter.from.trim()) ||
+    Boolean(searchFilter.to.trim()) ||
+    Boolean(searchFilter.subject.trim()) ||
     Boolean(searchFilter.unreadOnly) ||
     Boolean(searchFilter.starredOnly) ||
     Boolean(searchFilter.hasAttachment);
 
   const handleRowClick = (email: EmailMessage) => {
-    if (currentFolder === 'drafts') {
+    if (email.isDraft || currentFolder === 'drafts') {
       void openDraft(email.id);
       return;
     }
@@ -55,6 +84,7 @@ export const EmailList: React.FC = () => {
   };
 
   const isTrash = currentFolder === 'trash';
+  const isSpam = currentFolder === 'spam';
 
   return (
     <div className="relative flex-1 flex flex-col h-full bg-light-surface dark:bg-dark-surface overflow-hidden select-none">
@@ -68,7 +98,7 @@ export const EmailList: React.FC = () => {
         aria-hidden="true"
       />
 
-      {/* Trash Banner with Empty Trash action */}
+      {/* Trash / Spam Banners */}
       {isTrash && filteredEmails.length > 0 && (
         <div className="mx-3.5 sm:mx-5 mt-1 mb-1.5 px-3.5 py-2 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2 text-xs shrink-0">
           <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -76,7 +106,7 @@ export const EmailList: React.FC = () => {
           </span>
           <button
             type="button"
-            onClick={() => void emptyTrash()}
+            onClick={requestEmptyTrash}
             className="shrink-0 px-3 py-1 rounded-full bg-rose-500/15 text-rose-600 dark:text-card-rose font-semibold hover:opacity-90 cursor-pointer"
           >
             Empty Trash now
@@ -84,8 +114,20 @@ export const EmailList: React.FC = () => {
         </div>
       )}
 
+      {isSpam && filteredEmails.length > 0 && (
+        <div className="mx-3.5 sm:mx-5 mt-1 mb-1.5 px-3.5 py-2 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2 text-xs shrink-0">
+          <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Spam and blocked-sender messages are automatically deleted after 30 days.
+          </span>
+        </div>
+      )}
+
       {/* Grouped Message List */}
-      <div className="flex-1 overflow-y-auto overscroll-contain no-scrollbar px-3.5 sm:px-5 pb-24 pt-1">
+      <div
+        ref={scrollContainerRef}
+        onScroll={(e) => folderScrollPositions.set(currentFolder, e.currentTarget.scrollTop)}
+        className="flex-1 overflow-y-auto overscroll-contain no-scrollbar px-3.5 sm:px-5 pb-24 pt-1"
+      >
         {emailsError ? (
           <div className="flex flex-col items-center justify-center py-20 px-4 text-center rounded-[20px] bg-light-surface-container dark:bg-dark-surface-container">
             <AlertTriangle className="w-8 h-8 text-amber-500 mb-3" />
@@ -267,7 +309,7 @@ export const EmailList: React.FC = () => {
             </div>
 
             {hasMore && (
-              <div className="flex justify-center pt-4 pb-2">
+              <div ref={loadMoreSentinelRef} className="flex justify-center pt-4 pb-2">
                 <button
                   type="button"
                   onClick={loadMore}

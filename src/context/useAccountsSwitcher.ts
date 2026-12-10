@@ -95,6 +95,8 @@ export function useAccountsSwitcher({
       // 1. Draft safety: it belongs to the account that is on screen right now.
       await prepareForAccountSwitch();
 
+      const previous = accounts.find((a) => a.id === activeAccountId) ?? null;
+
       // 2. Instant tab switch: URL first (every later fetch carries the new
       //    index), then the optimistic session, which remounts the provider on
       //    the target's cached mailbox.
@@ -111,21 +113,26 @@ export function useAccountsSwitcher({
         return true;
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) {
-          // That slot's session is gone. Send the user to re-auth exactly that
-          // account, keeping this tab's URL as the return target.
-          // Prefer the Worker's config-built link; fall back to the session's
-          // Accounts origin. Without either we show the error instead of
-          // sending the user to a guessed host.
           const fallback = accountsWebOrigin
             ? mailApi.reauthUrl(accountsWebOrigin, target.authuser, target.username)
             : '';
           const url = err.reauthUrl ?? fallback;
           if (!url) {
+            if (previous) {
+              navigateToAccount(previous.authuser, currentFolder);
+              onSwitchAccount(previous, accounts, accountUnread);
+              setActiveAccountId(previous.id);
+            }
             showToast(errorText(err));
             return false;
           }
           window.location.assign(url);
           return false;
+        }
+        if (previous) {
+          navigateToAccount(previous.authuser, currentFolder);
+          onSwitchAccount(previous, accounts, accountUnread);
+          setActiveAccountId(previous.id);
         }
         showToast(errorText(err));
         return false;
@@ -205,8 +212,11 @@ export function useAccountsSwitcher({
     }
   }, [onSessionChanged, showToast]);
 
-  /** Accounts' "add another account" link, carrying this tab's index. */
-  const addAccountUrl = `/api/mail/accounts/add?authuser=${accounts.length > 0 ? Math.min(accounts.length, 5) : 0}`;
+  /** Accounts' "add another account" link, picking the first unused slot (0..5). */
+  const usedSlots = new Set(accounts.map((a) => a.authuser));
+  let nextSlot = 0;
+  while (nextSlot < 5 && usedSlots.has(nextSlot)) nextSlot += 1;
+  const addAccountUrl = `/api/mail/accounts/add?authuser=${nextSlot}`;
 
   return {
     accounts,

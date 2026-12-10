@@ -1,6 +1,5 @@
 -- Adds 'archive' to the folder CHECK. SQLite cannot alter a CHECK constraint, so the
--- table is rebuilt in one transaction: copy, drop, rename, recreate the indexes.
-PRAGMA foreign_keys = OFF;
+-- table is rebuilt cleanly (no PRAGMA statements: D1 enforces foreign_keys automatically).
 
 BEGIN;
 
@@ -36,5 +35,3 @@ CREATE INDEX IF NOT EXISTS idx_mail_user_starred
   ON mail_messages (to_username, is_starred, received_at DESC) WHERE is_starred = 1;
 
 COMMIT;
-
-PRAGMA foreign_keys = ON;

@@ -15,6 +15,7 @@
 import type { Db, DbParam } from './db';
 import { HttpError } from './http';
 import { parseId } from './mail-types';
+import { deleteMetaForIds, setBatchMetaState } from './mail-meta';
 
 /** A phone never selects more than a screenful; this keeps one query bounded. */
 export const MAX_BATCH_IDS = 100;
@@ -26,10 +27,11 @@ export interface BatchInput {
   moveToTrash?: boolean;
   moveToArchive?: boolean;
   moveToInbox?: boolean;
+  moveToSpam?: boolean;
   deleteFromTrash?: boolean;
 }
 
-const BATCH_FIELDS = ['ids', 'isRead', 'isStarred', 'moveToTrash', 'moveToArchive', 'moveToInbox', 'deleteFromTrash'];
+const BATCH_FIELDS = ['ids', 'isRead', 'isStarred', 'moveToTrash', 'moveToArchive', 'moveToInbox', 'moveToSpam', 'deleteFromTrash'];
 
 function readBoolean(b: Record<string, unknown>, key: keyof BatchInput): boolean | undefined {
   const value = b[key];
@@ -68,17 +70,28 @@ export function parseBatch(body: unknown): BatchInput {
   const moveToTrash = readBoolean(b, 'moveToTrash');
   const moveToArchive = readBoolean(b, 'moveToArchive');
   const moveToInbox = readBoolean(b, 'moveToInbox');
+  const moveToSpam = readBoolean(b, 'moveToSpam');
   const deleteFromTrash = readBoolean(b, 'deleteFromTrash');
 
-  if (moveToTrash && moveToInbox) {
-    throw new HttpError(400, 'bad_field', 'A batch cannot move to Trash and the Inbox at once.');
+  const moveTargets = [moveToTrash, moveToArchive, moveToInbox, moveToSpam].filter(Boolean).length;
+  if (moveTargets > 1) {
+    throw new HttpError(400, 'bad_field', 'A batch can only move messages to one folder at a time.');
   }
   if (deleteFromTrash) {
-    const others = [isRead, isStarred, moveToTrash, moveToInbox].some((v) => v !== undefined && v !== false);
+    const others = [isRead, isStarred, moveToTrash, moveToArchive, moveToInbox, moveToSpam].some(
+      (v) => v !== undefined && v !== false
+    );
     if (others) {
       throw new HttpError(400, 'bad_field', 'deleteFromTrash cannot be combined with other actions.');
     }
-  } else if (isRead === undefined && isStarred === undefined && !moveToTrash && !moveToArchive && !moveToInbox) {
+  } else if (
+    isRead === undefined &&
+    isStarred === undefined &&
+    !moveToTrash &&
+    !moveToArchive &&
+    !moveToInbox &&
+    !moveToSpam
+  ) {
     throw new HttpError(400, 'empty_patch', 'Nothing to change.');
   }
 
@@ -88,6 +101,7 @@ export function parseBatch(body: unknown): BatchInput {
   if (moveToTrash !== undefined) out.moveToTrash = moveToTrash;
   if (moveToArchive !== undefined) out.moveToArchive = moveToArchive;
   if (moveToInbox !== undefined) out.moveToInbox = moveToInbox;
+  if (moveToSpam !== undefined) out.moveToSpam = moveToSpam;
   if (deleteFromTrash !== undefined) out.deleteFromTrash = deleteFromTrash;
   return out;
 }
@@ -97,13 +111,6 @@ export interface BatchResult {
   updated: number;
 }
 
-/**
- * Applies one action to every selected message this user owns.
- *
- * `updated` counts real row changes. Permanent delete is limited to messages
- * already in Trash, exactly like the single-message DELETE route, so a batch can
- * never destroy Inbox mail by accident.
- */
 export async function batchMessages(db: Db, username: string, input: BatchInput): Promise<BatchResult> {
   const placeholders = input.ids.map(() => '?').join(', ');
 
@@ -113,6 +120,7 @@ export async function batchMessages(db: Db, username: string, input: BatchInput)
       username,
       ...input.ids
     );
+    if (deleted > 0) await deleteMetaForIds(db, username, input.ids);
     return { ok: true, updated: deleted };
   }
 
@@ -126,7 +134,7 @@ export async function batchMessages(db: Db, username: string, input: BatchInput)
     sets.push('is_starred = ?');
     params.push(input.isStarred ? 1 : 0);
   }
-  if (input.moveToTrash) sets.push("folder = 'trash'");
+  if (input.moveToTrash || input.moveToSpam) sets.push("folder = 'trash'");
   if (input.moveToArchive) sets.push("folder = 'archive'");
   if (input.moveToInbox) sets.push("folder = 'inbox'");
 
@@ -136,13 +144,26 @@ export async function batchMessages(db: Db, username: string, input: BatchInput)
     username,
     ...input.ids
   );
+
+  if (updated > 0 && (input.moveToTrash || input.moveToSpam || input.moveToArchive || input.moveToInbox)) {
+    await setBatchMetaState(db, username, input.ids, {
+      isTrashed: Boolean(input.moveToTrash || input.moveToSpam),
+      isSpam: Boolean(input.moveToSpam),
+    });
+  }
+
   return { ok: true, updated };
 }
 
-/** Empties this user's Trash. Other mailboxes (and other users) are untouched. */
+/** Empties this user's Trash (or Spam). Other mailboxes are untouched. */
 export async function emptyTrash(db: Db, username: string): Promise<{ ok: true; deleted: number }> {
   const deleted = await db.runCount(
     "DELETE FROM mail_messages WHERE to_username = ? AND folder = 'trash'",
+    username
+  );
+  await db.run(
+    'DELETE FROM mail_meta WHERE to_username = ? AND message_id NOT IN (SELECT id FROM mail_messages WHERE to_username = ?)',
+    username,
     username
   );
   return { ok: true, deleted };

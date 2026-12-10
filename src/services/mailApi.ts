@@ -9,7 +9,7 @@
 // The browser never has a Resend key and never sees D1. Only this API is called.
 // =============================================================================
 
-import type { ComposeData, EmailFolder } from '../types/email';
+import type { ComposeData, EmailFolder, MailUserPreferences } from '../types/email';
 import { authUserHeaders } from './authuser';
 
 const API_BASE = '/api';
@@ -86,7 +86,7 @@ export interface SessionMetaInfo {
 
 export interface ApiMessage {
   id: string;
-  folder: 'inbox' | 'sent' | 'drafts' | 'archive' | 'trash';
+  folder: 'inbox' | 'sent' | 'drafts' | 'archive' | 'trash' | 'spam';
   from: { name: string | null; email: string };
   to: string[];
   cc: string[];
@@ -99,6 +99,15 @@ export interface ApiMessage {
   attachments: Array<{ name: string; type: string; size: number }>;
   bodyText?: string;
   bodyHtml?: string | null;
+  messageId?: string | null;
+  threadId?: string | null;
+  inReplyTo?: string | null;
+  references?: string | null;
+  replyTo?: string | null;
+  authStatus?: 'pass' | 'warn' | 'fail' | 'unknown' | null;
+  isSpam?: boolean;
+  labels?: string[];
+  updatedAt?: string | null;
 }
 
 export type RetentionLimit = 500 | 1500 | 0;
@@ -225,11 +234,34 @@ export const mailApi = {
   getSessionMeta: (opts: { signal?: AbortSignal; authuser?: number } = {}) =>
     request<SessionMetaInfo>('/session/meta', opts),
 
-  listMessages: (folder: EmailFolder, opts: { before?: string; limit?: number } = {}) => {
+  listMessages: (
+    folder: EmailFolder | 'all',
+    opts: {
+      before?: string;
+      limit?: number;
+      q?: string;
+      from?: string;
+      to?: string;
+      subject?: string;
+      unread?: boolean;
+      starred?: boolean;
+      threadId?: string;
+    } = {}
+  ) => {
     const qs = new URLSearchParams({ folder, limit: String(opts.limit ?? 50) });
     if (opts.before) qs.set('before', opts.before);
+    if (opts.q?.trim()) qs.set('q', opts.q.trim());
+    if (opts.from?.trim()) qs.set('from', opts.from.trim());
+    if (opts.to?.trim()) qs.set('to', opts.to.trim());
+    if (opts.subject?.trim()) qs.set('subject', opts.subject.trim());
+    if (opts.unread) qs.set('unread', '1');
+    if (opts.starred) qs.set('starred', '1');
+    if (opts.threadId?.trim()) qs.set('threadId', opts.threadId.trim());
     return request<{ messages: ApiMessage[]; nextBefore: string | null }>(`/mail/messages?${qs.toString()}`);
   },
+
+  getThread: (threadId: string) =>
+    request<{ messages: ApiMessage[] }>(`/mail/threads/${encodeURIComponent(threadId)}`),
 
   /**
    * Fetches a single message detail. When `etag` is supplied, sends `If-None-Match`
@@ -285,9 +317,26 @@ export const mailApi = {
       moveToTrash?: boolean;
       moveToInbox?: boolean;
       moveToArchive?: boolean;
+      moveToSpam?: boolean;
+      labels?: string[];
     }
   ) =>
     request<{ message: ApiMessage }>(`/mail/messages/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch }),
+
+  batchMessages: (payload: {
+    ids: string[];
+    isRead?: boolean;
+    isStarred?: boolean;
+    moveToTrash?: boolean;
+    moveToInbox?: boolean;
+    moveToArchive?: boolean;
+    moveToSpam?: boolean;
+    deleteFromTrash?: boolean;
+  }) =>
+    request<{ ok: true; updated?: number; deleted?: number }>('/mail/messages/batch', {
+      method: 'POST',
+      body: payload,
+    }),
 
   deleteTrashed: (id: string) =>
     request<{ ok: true }>(`/mail/messages/${encodeURIComponent(id)}`, { method: 'DELETE' }),
@@ -307,6 +356,12 @@ export const mailApi = {
       method: 'PATCH',
       body: { retentionLimit },
     }),
+
+  getPreferences: async (): Promise<MailUserPreferences> =>
+    (await request<{ preferences: MailUserPreferences }>('/mail/preferences')).preferences,
+
+  updatePreferences: async (patch: Partial<MailUserPreferences>): Promise<MailUserPreferences> =>
+    (await request<{ preferences: MailUserPreferences }>('/mail/preferences', { method: 'PATCH', body: patch })).preferences,
 
   /** Signed-in accounts for the switcher (empty + unsupported before Accounts ships). */
   getAccounts: () => request<AccountsInfo>('/mail/accounts'),
@@ -330,7 +385,18 @@ export const mailApi = {
     return `${accountsWebOrigin.replace(/\/+$/, '')}/signin?${qs.toString()}`;
   },
 
-  send: (payload: { to: string[]; cc: string[]; bcc: string[]; subject: string; body: string; draftId?: string }) =>
+  send: (payload: {
+    to: string[];
+    cc: string[];
+    bcc: string[];
+    subject: string;
+    body: string;
+    bodyHtml?: string | null;
+    inReplyTo?: string | null;
+    references?: string | null;
+    threadId?: string | null;
+    draftId?: string;
+  }) =>
     request<{ id: string | null; sent: true; saved: boolean; remainingToday: number }>('/mail/send', {
       method: 'POST',
       body: payload,

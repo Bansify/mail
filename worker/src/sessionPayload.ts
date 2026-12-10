@@ -69,7 +69,9 @@ export interface SessionIdentity {
 export function accountsWebOriginFor(request: Request, config: Config): string {
   if (config.isProduction) return config.authSigninUrl;
   const host = request.headers.get('host');
-  if (!host || !/^[a-z0-9.-]+(:\d+)?$/i.test(host)) return config.authSigninUrl;
+  if (!host || !/^[a-z0-9.-]+(:\d+)?$/i.test(host)) {
+    return config.authSigninUrl;
+  }
   const proto = request.headers.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
   return `${proto}://${host}`;
 }
@@ -126,7 +128,8 @@ export async function loadSessionMeta(env: Env, config: Config, session: Session
 async function sentRemainingToday(env: Env, config: Config, session: Session): Promise<number | null> {
   try {
     const db = await Db.from(env);
-    const sent = await mail.countSentToday(db, session.username);
+    const sentRows = await mail.countSentToday(db, session.username);
+    const sent = await mail.getEffectiveDailySendCount(db, session.username, sentRows);
     return Math.max(config.dailySendLimit - sent, 0);
   } catch {
     // The quota is enforced in handleSend, which re-counts before sending. This
