@@ -1,21 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeft,
-  Trash2,
-  Mail,
-  Star,
-  Printer,
-  Forward,
-  Reply,
-  ReplyAll,
-  Send,
-  Paperclip,
-  Archive,
-  Inbox,
-  ChevronDown,
-  ChevronUp,
-  ShieldCheck,
-  Maximize2,
+  ArrowLeft, Trash2, Mail, Star, Printer, Forward, Reply, ReplyAll, Send,
+  Paperclip, Archive, Inbox, ChevronDown, ChevronUp, ShieldCheck, Maximize2,
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
 import { avatarPalette, ScallopBadge } from './RailBits';
@@ -27,24 +13,20 @@ const EMAIL_CSP =
   "default-src 'none'; img-src https: data: cid:; style-src 'unsafe-inline'; font-src https: data:; media-src https: data:";
 
 function buildSrcDoc(html: string, isDark: boolean): string {
-  const bg = isDark ? '#121118' : '#F7F5FA';
+  const bg = isDark ? '#201E28' : '#FFFFFF';
   const fg = isDark ? '#E6E3EE' : '#1C1B22';
   const link = isDark ? '#C2C0FF' : '#4B46C8';
   const quoteBorder = isDark ? '#464452' : '#D0CCD9';
   const quoteFg = isDark ? '#C7C4D3' : '#53515E';
 
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${EMAIL_CSP}"><base target="_blank"><style>html,body{margin:0;padding:4px 16px 4px 16px;background:${bg};color:${fg};font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.62;word-wrap:break-word;overflow-x:auto;}body>*:first-child{margin-top:0!important;}body>*:last-child{margin-bottom:0!important;}p{margin:0 0 10px 0;}p:last-child{margin-bottom:0;}a{color:${link};text-decoration:underline;}img{max-width:100%;height:auto;border-radius:8px;}table{max-width:100%;border-collapse:collapse;}blockquote{margin:8px 0;padding-left:12px;border-left:3px solid ${quoteBorder};color:${quoteFg};}</style></head><body>${html}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${EMAIL_CSP}"><base target="_blank"><style>html,body{margin:0;padding:12px 14px;background:${bg};color:${fg};font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.62;word-wrap:break-word;overflow-x:auto;}body>*:first-child{margin-top:0!important;}body>*:last-child{margin-bottom:0!important;}p{margin:0 0 10px 0;}p:last-child{margin-bottom:0;}a{color:${link};text-decoration:underline;}img{max-width:100%;height:auto;border-radius:8px;}table{max-width:100%;border-collapse:collapse;}blockquote{margin:8px 0;padding-left:12px;border-left:3px solid ${quoteBorder};color:${quoteFg};}</style></head><body>${html}</body></html>`;
 }
 
 // Tight visual-line estimator that strips <head>/<style> and collapses nested
 // block tags so short emails never get extra blank padding underneath.
 function estimateHtmlHeight(html: string, fallbackText: string): number {
-  const withoutMeta = html
-    .replace(/<head[\s\S]*?<\/head>/gi, '')
-    .replace(/<style[\s\S]*?<\/style>/gi, '');
-
+  const withoutMeta = html.replace(/<head[\s\S]*?<\/head>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
   const imgCount = (withoutMeta.match(/<img\b/gi) || []).length;
-
   const visualText = (
     withoutMeta
       .replace(/<(?:br|\/p|\/div|\/tr|\/li|\/h[1-6]|\/blockquote|\/pre)\b[^>]*>/gi, '\n')
@@ -55,34 +37,21 @@ function estimateHtmlHeight(html: string, fallbackText: string): number {
       .replace(/\n{3,}/g, '\n\n')
       .trim() || fallbackText.trim()
   );
-
-  if (!visualText && imgCount === 0) return 52;
-
+  if (!visualText && imgCount === 0) return 56;
   const paragraphs = visualText ? visualText.split('\n') : [];
   let visualLines = 0;
   for (const line of paragraphs) {
     const len = line.trim().length;
-    visualLines += len === 0 ? 1 : Math.ceil(len / 54);
+    visualLines += len === 0 ? 1 : Math.ceil(len / 52);
   }
-
-  return Math.min(4800, Math.max(48, visualLines * 25 + imgCount * 180 + 20));
+  return Math.min(4800, Math.max(56, visualLines * 25 + imgCount * 180 + 28));
 }
 
 export const EmailDetail: React.FC = () => {
   const {
-    selectedEmail,
-    isLoadingSelected,
-    setSelectedEmailId,
-    deleteEmails,
-    archiveEmails,
-    restoreEmails,
-    markAsRead,
-    toggleStar,
-    sendEmail,
-    openCompose,
-    currentFolder,
-    currentUser,
-    theme,
+    selectedEmail, isLoadingSelected, setSelectedEmailId, deleteEmails,
+    archiveEmails, restoreEmails, markAsRead, toggleStar, sendEmail,
+    openCompose, currentFolder, currentUser, theme,
   } = useMail();
 
   const [replyBody, setReplyBody] = useState('');
@@ -95,7 +64,7 @@ export const EmailDetail: React.FC = () => {
   const isDark = theme === 'dark';
 
   const baseIframeHeight = useMemo(() => {
-    if (!selectedEmail?.bodyHtml) return 52;
+    if (!selectedEmail?.bodyHtml) return 56;
     return estimateHtmlHeight(selectedEmail.bodyHtml, selectedEmail.bodyText || '');
   }, [selectedEmail?.bodyHtml, selectedEmail?.bodyText]);
 
@@ -167,7 +136,7 @@ export const EmailDetail: React.FC = () => {
 
   return (
     <div className="flex-1 h-full w-full overflow-y-auto overscroll-contain no-scrollbar bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface select-none">
-      {/* Top Action Bar (Gmail Android layout with Bansify styling) */}
+      {/* Top Action Bar */}
       <header className="px-3.5 sm:px-5 pt-3 pb-2 flex items-center justify-between gap-2">
         <button
           type="button"
@@ -241,7 +210,7 @@ export const EmailDetail: React.FC = () => {
         </div>
       </header>
 
-      {/* Gmail Android-style Subject Row (Subject + Folder Tag on left, Star on right) */}
+      {/* Gmail Android-style Subject Row */}
       <section className="px-4 sm:px-5 pt-2 pb-3 flex items-start justify-between gap-3 select-text">
         <div className="min-w-0 flex-1">
           <h1 className="text-[21px] sm:text-[23px] leading-snug font-bold text-light-on-surface dark:text-dark-on-surface break-words inline">
@@ -270,8 +239,8 @@ export const EmailDetail: React.FC = () => {
         </button>
       </section>
 
-      {/* Gmail Android-style Sender Row (Avatar, Sender + Date, 'to me ▾', Quick Reply & Forward icons) */}
-      <section className="px-4 sm:px-5 pb-3 select-text">
+      {/* Gmail Android-style Message Card wrapping Sender header + Inner Email Body Card */}
+      <section className="mx-2.5 sm:mx-4 rounded-[24px] bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/50 p-3 sm:p-4 select-text">
         <div className="flex items-center gap-3">
           <span
             className={`w-10 h-10 rounded-full ${paletteClass} flex items-center justify-center shrink-0 font-bold text-[15px]`}
@@ -296,11 +265,7 @@ export const EmailDetail: React.FC = () => {
               aria-expanded={showDetails}
             >
               <span className="truncate">to {recipientSummary}</span>
-              {showDetails ? (
-                <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-              )}
+              {showDetails ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
             </button>
           </div>
 
@@ -331,7 +296,7 @@ export const EmailDetail: React.FC = () => {
         </div>
 
         {showDetails && (
-          <div className="mt-2.5 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/80 dark:border-dark-outline-variant/70 p-3.5 text-xs space-y-1.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <div className="mt-2.5 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/80 dark:border-dark-outline-variant/70 p-3 text-xs space-y-1.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
             <div className="flex gap-2">
               <span className="w-14 shrink-0 font-medium">From</span>
               <span className="text-light-on-surface dark:text-dark-on-surface break-all">
@@ -364,52 +329,46 @@ export const EmailDetail: React.FC = () => {
             </div>
           </div>
         )}
-      </section>
 
-      {/* Email Body — Adaptive Light/Dark Theme, Edge-to-Edge, Zero Extra Bottom Padding */}
-      <article className="w-full px-0 select-text">
-        {isLoadingSelected && !selectedEmail.bodyText && !selectedEmail.bodyHtml ? (
-          <div
-            className="animate-pulse space-y-2.5 px-4 py-3"
-            aria-busy="true"
-            aria-label="Loading message"
-          >
-            <div className="h-3.5 w-2/3 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high" />
-            <div className="h-3 w-full rounded-full bg-light-surface-container dark:bg-dark-surface-container" />
-            <div className="h-3 w-3/4 rounded-full bg-light-surface-container dark:bg-dark-surface-container" />
-          </div>
-        ) : selectedEmail.bodyHtml ? (
-          <div className="w-full">
-            <iframe
-              title="Message body"
-              sandbox="allow-popups allow-popups-to-escape-sandbox"
-              srcDoc={buildSrcDoc(selectedEmail.bodyHtml, isDark)}
-              className="w-full block border-0 bg-light-surface dark:bg-dark-surface"
-              style={{ height: `${baseIframeHeight + extraHeight}px`, minHeight: '48px' }}
-            />
-            {baseIframeHeight >= 600 && (
-              <div className="flex justify-end px-4 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setExtraHeight((h) => h + 600)}
-                  className="text-[11px] font-semibold text-light-primary dark:text-card-mint hover:underline cursor-pointer"
-                >
-                  Show more height (+600px)
-                </button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="whitespace-pre-wrap break-words px-4 sm:px-5 py-1 text-[15px] leading-[1.65] text-light-on-surface dark:text-dark-on-surface select-text">
-            {selectedEmail.bodyText || '(empty message)'}
-          </div>
-        )}
-      </article>
+        {/* Inner Content Card */}
+        <article className="mt-3 rounded-2xl border border-light-outline-variant/70 dark:border-dark-outline-variant/60 bg-light-surface-bright dark:bg-dark-surface-container overflow-hidden select-text">
+          {isLoadingSelected && !selectedEmail.bodyText && !selectedEmail.bodyHtml ? (
+            <div className="animate-pulse space-y-2.5 p-4" aria-busy="true" aria-label="Loading message">
+              <div className="h-3.5 w-2/3 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high" />
+              <div className="h-3 w-full rounded-full bg-light-surface-container dark:bg-dark-surface-container" />
+              <div className="h-3 w-3/4 rounded-full bg-light-surface-container dark:bg-dark-surface-container" />
+            </div>
+          ) : selectedEmail.bodyHtml ? (
+            <div className="w-full">
+              <iframe
+                title="Message body"
+                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                srcDoc={buildSrcDoc(selectedEmail.bodyHtml, isDark)}
+                className="w-full block border-0 bg-light-surface-bright dark:bg-dark-surface-container"
+                style={{ height: `${baseIframeHeight + extraHeight}px`, minHeight: '56px' }}
+              />
+              {baseIframeHeight >= 600 && (
+                <div className="flex justify-end px-3.5 pb-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setExtraHeight((h) => h + 600)}
+                    className="text-[11px] font-semibold text-light-primary dark:text-card-mint hover:underline cursor-pointer"
+                  >
+                    Show more height (+600px)
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="whitespace-pre-wrap break-words p-3.5 sm:p-4 text-[15px] leading-[1.65] text-light-on-surface dark:text-dark-on-surface select-text">
+              {selectedEmail.bodyText || '(empty message)'}
+            </div>
+          )}
+        </article>
 
-      {/* Attachments (if any) */}
-      {selectedEmail.attachments.length > 0 && (
-        <div className="px-4 sm:px-5 pt-3">
-          <div className="rounded-[20px] bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/50 p-3.5">
+        {/* Attachments inside card */}
+        {selectedEmail.attachments.length > 0 && (
+          <div className="mt-3 rounded-2xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/50 p-3">
             <p className="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant mb-2">
               {selectedEmail.attachments.length} attachment{selectedEmail.attachments.length > 1 ? 's' : ''}
             </p>
@@ -433,11 +392,11 @@ export const EmailDetail: React.FC = () => {
               Attachment files are not stored yet. Only their names and sizes are shown.
             </p>
           </div>
-        </div>
-      )}
+        )}
+      </section>
 
-      {/* Gmail Android-style Bottom Reply / Reply All / Forward Pill Bar */}
-      <footer className="px-4 sm:px-5 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      {/* Bottom Reply / Reply All / Forward Pill Bar */}
+      <footer className="px-3 sm:px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         {!isReplyOpen ? (
           <div className="flex flex-wrap items-center gap-2.5">
             <button

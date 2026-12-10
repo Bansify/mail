@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
 import type { RetentionLimit } from '../services/mailApi';
-import { ScallopBadge, ScallopWatermark, StarburstEmblem } from './RailBits';
+import { ScallopBadge, StarburstEmblem } from './RailBits';
 import { SettingsAboutSection } from './SettingsAboutSection';
 import { SettingsShortcutsSection } from './SettingsShortcutsSection';
 
@@ -92,8 +92,6 @@ export const SettingsModal: React.FC = () => {
 
   return (
     <div className="relative h-full w-full overflow-y-auto overscroll-contain no-scrollbar bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface select-none">
-      <ScallopWatermark className="-top-10 -right-12 w-56 h-56" />
-
       <div className="relative z-10 max-w-3xl w-full mx-auto px-3.5 sm:px-6 pt-3 pb-12 space-y-4">
         {/* Expressive Bansify Settings Top Bar — scrolls naturally with the page */}
         <header className="flex items-center gap-2.5">
@@ -166,8 +164,6 @@ export const SettingsModal: React.FC = () => {
               </h3>
 
               <div className="relative overflow-hidden rounded-[24px] bg-light-surface-container dark:bg-dark-surface-container p-4 sm:p-5 space-y-4">
-                <ScallopWatermark className="-right-10 -bottom-10 w-44 h-44" />
-
                 <div className="relative z-10 flex items-center gap-3.5">
                   <span className="w-14 h-14 rounded-full overflow-hidden bg-light-primary-container dark:bg-dark-primary-container text-white flex items-center justify-center text-lg font-bold shrink-0 ring-2 ring-light-primary/20 dark:ring-dark-primary/30">
                     {currentUser.avatarUrl ? (
@@ -247,8 +243,6 @@ export const SettingsModal: React.FC = () => {
               </h3>
 
               <div className="relative overflow-hidden rounded-[20px] flex flex-col gap-[2px]">
-                <ScallopWatermark className="-right-10 top-10 w-48 h-48 z-10" />
-
                 {/* Storage usage card */}
                 <div className="relative bg-light-surface-container dark:bg-dark-surface-container p-4 rounded-t-[20px] rounded-b-[4px] space-y-3">
                   {settingsError && (

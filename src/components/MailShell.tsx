@@ -1,16 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronRight, Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { useMail } from '../context/MailContext';
 import { AccountSheet } from './AccountSheet';
 import { AccountAvatarButton } from './AccountAvatarButton';
-import { DockTile, ScallopBadge, ScallopWatermark, StarburstEmblem, type RailItem } from './RailBits';
+import { ScallopBadge, StarburstEmblem } from './RailBits';
 import { NavPanel } from './NavPanel';
-import { APP_DOCK } from '../data/dock';
 
 /**
- * Expressive Bansify Mail workspace shell: left navigation rail / mobile drawer,
- * expressive search header matching the Bansify Browser top bar, main mail canvas,
- * optional side panes, and right app dock.
+ * Clean Bansify Mail workspace shell: left navigation rail / 60% straight-edge
+ * mobile drawer, search header, and main mail canvas (with no app dock or embedded iframes).
  */
 export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -59,11 +57,6 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const [panes, setPanes] = useState<RailItem[]>([]);
-  const [paneCollapsed, setPaneCollapsed] = useState<Record<string, boolean>>({});
-
-  const openPane = (item: RailItem) =>
-    setPanes((list) => (list.some((p) => p.id === item.id) ? list : [...list, item].slice(-2)));
   const isDark = theme === 'dark';
 
   const panel = (variant: 'desktop' | 'drawer') => (
@@ -103,8 +96,6 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
         )}
 
         <div className="relative flex flex-1 min-w-0 flex-col bg-light-surface dark:bg-dark-surface overflow-hidden">
-          <ScallopWatermark className="-top-8 -right-10 w-52 h-52 z-0" />
-
           {/* Phones: 12-scallop 3-line menu on the left, bordered search pill with
               starburst in the middle, clean circular profile avatar on the right. */}
           {!selectedEmailId && !isSettingsModalOpen && (
@@ -162,7 +153,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
             </div>
           )}
 
-          {/* Tablets and up: expressive header bar with bordered pill search and quick theme action. */}
+          {/* Tablets and up: clean header bar with bordered pill search, theme toggle, and profile avatar. */}
           {!isSettingsModalOpen && !selectedEmailId && (
             <div className="relative z-10 hidden md:flex items-center justify-between gap-3 px-5 pt-3 pb-2 shrink-0">
               <div className="relative flex-1 min-w-0 max-w-2xl flex items-center gap-2.5 h-12 pl-3 pr-3.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden focus-within:ring-2 focus-within:ring-light-primary dark:focus-within:ring-dark-primary transition-shadow">
@@ -204,13 +195,13 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={toggleTheme}
                   title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
                   aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer"
                 >
                   {isDark ? (
                     <Sun className="w-4 h-4 text-card-peach" strokeWidth={2} />
@@ -218,6 +209,7 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
                     <Moon className="w-4 h-4 text-light-primary" strokeWidth={2} />
                   )}
                 </button>
+                <AccountAvatarButton variant="desktop" compact onOpen={openAccountSheet} />
               </div>
             </div>
           )}
@@ -226,99 +218,6 @@ export const MailShell: React.FC<{ children: React.ReactNode }> = ({ children })
             {children}
           </main>
         </div>
-
-        {panes.map((item) => {
-          const isCollapsed = !!paneCollapsed[item.id];
-          return (
-            <section
-              key={item.id}
-              className={`hidden lg:flex shrink-0 flex-col overflow-hidden border-l border-light-outline-variant/60 dark:border-dark-outline-variant/40 bg-light-surface-container-low dark:bg-dark-surface-container-low ${
-                isCollapsed ? 'w-14' : 'w-[38%] max-w-[560px]'
-              }`}
-              aria-label={item.label}
-            >
-              <div
-                className={`flex items-center gap-2 h-14 px-3 shrink-0 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/40 ${
-                  isCollapsed ? 'justify-center px-0' : ''
-                }`}
-              >
-                {isCollapsed ? (
-                  <button
-                    type="button"
-                    onClick={() => setPaneCollapsed((m) => ({ ...m, [item.id]: false }))}
-                    title={item.label}
-                    aria-label={`Expand ${item.label}`}
-                    className="group w-10 h-10 rounded-xl flex items-center justify-center hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer"
-                  >
-                    <DockTile item={item} />
-                  </button>
-                ) : (
-                  <>
-                    <DockTile item={item} />
-                    <span className="text-[13px] font-semibold truncate">{item.label}</span>
-                    {item.url && (
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-auto inline-flex items-center gap-1 text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary"
-                      >
-                        Open in tab
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setPaneCollapsed((m) => ({ ...m, [item.id]: true }))}
-                      title="Collapse"
-                      aria-label="Collapse"
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer"
-                    >
-                      <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPanes((list) => list.filter((p) => p.id !== item.id))}
-                      title="Close"
-                      aria-label="Close"
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer"
-                    >
-                      <X className="w-4 h-4" strokeWidth={1.75} />
-                    </button>
-                  </>
-                )}
-              </div>
-              {!isCollapsed && item.url && (
-                <iframe src={item.url} title={item.label} className="flex-1 w-full border-0 bg-white" loading="lazy" />
-              )}
-            </section>
-          );
-        })}
-
-        <aside
-          className="hidden lg:flex w-16 shrink-0 flex-col items-center border-l border-light-outline-variant/60 dark:border-dark-outline-variant/40 bg-light-surface-container-low dark:bg-dark-surface-container-low"
-          aria-label="Bansify apps"
-        >
-          <div className="flex h-16 w-full shrink-0 items-center justify-center border-b border-light-outline-variant/60 dark:border-dark-outline-variant/40">
-            <AccountAvatarButton variant="desktop" compact onOpen={openAccountSheet} />
-          </div>
-
-          <div className="flex flex-1 flex-col items-center gap-2 py-3">
-            {APP_DOCK.map((item) => (
-              <React.Fragment key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => openPane(item)}
-                  title={item.label}
-                  aria-label={`Open ${item.label}`}
-                  className="group cursor-pointer rounded-[12px]"
-                >
-                  <DockTile item={item} active={panes.some((p) => p.id === item.id)} />
-                </button>
-                <div className="w-5 h-px bg-light-outline-variant/60 dark:bg-dark-outline-variant/40" />
-              </React.Fragment>
-            ))}
-          </div>
-        </aside>
       </div>
 
       <AccountSheet

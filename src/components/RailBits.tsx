@@ -1,21 +1,19 @@
 // =============================================================================
-// Shared bits of the shell: the dock item type, app tile, expressive scalloped
-// SVG badges/watermarks, pill wave decorations, and pastel avatar palettes.
+// Shared bits of the shell: the folder icon item type, expressive scalloped
+// SVG badges, pill starburst decorations, and pastel avatar palettes.
 // =============================================================================
 
-import React, { useState } from 'react';
+import React from 'react';
 
 export interface RailItem {
   id: string;
   label: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-  url?: string;
-  logoSrc?: string;
 }
 
 /**
  * Symmetric 12-lobe wavy cookie badge path matching the Bansify Browser
- * header buttons (Back / Menu / Help / Profile).
+ * header buttons (Back / Menu).
  */
 export const SCALLOP_PATH = (() => {
   const cx = 50;
@@ -83,24 +81,6 @@ export const StarburstEmblem: React.FC<{ className?: string }> = ({ className = 
   </svg>
 );
 
-export const ScallopWatermark: React.FC<{ className?: string }> = ({
-  className = '-top-8 -right-10 w-52 h-52',
-}) => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 100 100"
-    className={`pointer-events-none absolute text-light-on-surface dark:text-dark-on-surface opacity-[0.05] ${className}`}
-  >
-    <path
-      fill="currentColor"
-      d={STARBURST_PATH}
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
 const AVATAR_PALETTES = [
   'bg-card-blue text-on-card-blue',
   'bg-card-purple text-on-card-purple',
@@ -124,27 +104,3 @@ export function groupedRowRadius(index: number, total: number): string {
   if (index === total - 1) return 'rounded-t-[4px] rounded-b-[20px]';
   return 'rounded-[4px]';
 }
-
-export const DockTile: React.FC<{ item: RailItem; active?: boolean }> = ({ item, active }) => {
-  const [failed, setFailed] = useState(false);
-  const Icon = item.icon;
-  return (
-    <span
-      className={`w-[36px] h-[36px] rounded-[12px] bg-light-primary-container dark:bg-dark-surface-container-high overflow-hidden flex items-center justify-center ring-1 ring-black/5 dark:ring-white/10 transition group-hover:brightness-110 ${
-        active ? 'outline outline-2 outline-offset-2 outline-card-mint' : ''
-      }`}
-    >
-      {item.logoSrc && !failed ? (
-        <img
-          src={item.logoSrc}
-          alt=""
-          loading="lazy"
-          onError={() => setFailed(true)}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <Icon className="w-1/2 h-1/2 text-white dark:text-card-mint" strokeWidth={1.75} />
-      )}
-    </span>
-  );
-};

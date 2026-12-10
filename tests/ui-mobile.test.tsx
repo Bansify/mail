@@ -85,13 +85,13 @@ test('the phone header is hamburger, then search, then the dock avatar', async (
   assert.match(avatarButton.getAttribute('aria-label') || '', /^Accounts \(/, 'rightmost slot opens the account sheet');
   assert.ok(!search.contains(avatarButton), 'the avatar sits OUTSIDE the search bar, to its right');
 
-  // The avatar on a phone is the same component the desktop dock renders.
-  const dockAvatar = document.querySelector('aside[aria-label="Bansify apps"] button[aria-label^="Accounts ("]');
-  assert.ok(dockAvatar, 'desktop dock avatar exists');
+  // The avatar on a phone is the same component the desktop header renders.
+  const desktopHeaderAvatar = document.querySelector('div.hidden button[aria-label^="Accounts ("]');
+  assert.ok(desktopHeaderAvatar, 'desktop header avatar exists');
   assert.equal(
     avatarButton.className,
-    (dockAvatar as HTMLElement).className,
-    'the phone avatar looks exactly like the dock one'
+    (desktopHeaderAvatar as HTMLElement).className,
+    'the phone avatar looks exactly like the desktop one'
   );
 
   await unmountApp(root);

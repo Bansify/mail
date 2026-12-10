@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
 import type { EmailFolder } from '../types/email';
-import { RailItem, DockTile, ScallopBadge, ScallopWatermark } from './RailBits';
+import { RailItem, ScallopBadge } from './RailBits';
 
 export const FOLDERS: Array<{
   id: EmailFolder;
@@ -110,7 +110,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
         aria-label={folder.label}
         aria-current={active ? 'page' : undefined}
         className={`group relative flex items-center rounded-full cursor-pointer transition-colors ${
-          isOpen ? 'w-full px-3.5 py-2.5 gap-3' : 'w-11 h-11 justify-center'
+          isOpen ? 'w-full px-3 py-2.5 gap-3' : 'w-11 h-11 justify-center'
         } ${
           active
             ? 'bg-light-primary-container dark:bg-dark-primary-container text-white shadow-sm'
@@ -147,14 +147,12 @@ export const NavPanel: React.FC<NavPanelProps> = ({
     <div
       className={`relative flex h-full flex-col justify-between overflow-hidden bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant/60 dark:border-dark-outline-variant/40 ${
         variant === 'drawer'
-          ? 'w-80 max-w-[86vw] rounded-r-[24px] p-4 shadow-2xl'
+          ? 'w-[75vw] max-w-[75vw] rounded-none p-3.5 shadow-2xl'
           : isOpen
-          ? 'w-[272px] p-3.5'
+          ? 'w-[256px] p-3.5'
           : 'w-[72px] py-3.5 px-2 items-center'
       }`}
     >
-      <ScallopWatermark className="-top-8 -right-10 w-44 h-44" />
-
       <div className={`relative z-10 flex flex-col gap-4 flex-1 min-h-0 ${isOpen ? 'w-full' : 'items-center w-full'}`}>
         {/* Brand Header */}
         <div className={`flex items-center shrink-0 ${isOpen ? 'justify-between gap-2' : 'justify-center'}`}>
@@ -165,10 +163,10 @@ export const NavPanel: React.FC<NavPanelProps> = ({
                 onClick={variant === 'drawer' ? onCloseDrawer : onToggleRail}
                 title="Collapse panel"
                 aria-label="Collapse panel"
-                className="flex items-center gap-2.5 rounded-full cursor-pointer text-left shrink-0"
+                className="flex items-center gap-2 rounded-full cursor-pointer text-left min-w-0"
               >
                 <BrandMark />
-                <span className="text-[19px] font-bold tracking-tight text-light-on-surface dark:text-dark-on-surface">
+                <span className="text-[17px] font-bold tracking-tight text-light-on-surface dark:text-dark-on-surface truncate">
                   Bansify <span className="text-light-primary dark:text-card-mint">Mail</span>
                 </span>
               </button>
@@ -177,7 +175,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
                 onClick={() => (variant === 'drawer' ? onCloseDrawer() : onToggleRail())}
                 title={variant === 'drawer' ? 'Close drawer' : 'Collapse'}
                 aria-label="Collapse panel"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer shrink-0"
               >
                 {variant === 'drawer' ? (
                   <X className="w-4 h-4" strokeWidth={2} />
@@ -209,7 +207,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
             }}
             title="Compose"
             className={`inline-flex items-center justify-center gap-2.5 rounded-full bg-card-mint text-on-card-mint font-semibold hover:opacity-95 transition-opacity cursor-pointer shadow-xs ${
-              isOpen ? 'w-full px-4 py-3 text-[14px]' : 'w-11 h-11'
+              isOpen ? 'w-full px-4 py-2.5 text-[14px]' : 'w-11 h-11'
             }`}
           >
             <PenTool className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
@@ -230,7 +228,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
             aria-label="Settings"
             aria-current={isSettingsModalOpen ? 'page' : undefined}
             className={`group relative flex items-center rounded-full cursor-pointer transition-colors ${
-              isOpen ? 'w-full px-3.5 py-2.5 gap-3' : 'w-11 h-11 justify-center'
+              isOpen ? 'w-full px-3 py-2.5 gap-3' : 'w-11 h-11 justify-center'
             } ${
               isSettingsModalOpen
                 ? 'bg-light-primary-container dark:bg-dark-primary-container text-white shadow-sm'
@@ -290,7 +288,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
 
         <div
           className={`flex items-center justify-between gap-2 rounded-[20px] bg-light-surface-container dark:bg-dark-surface-container ${
-            isOpen ? 'p-2.5 w-full' : 'p-1.5 justify-center'
+            isOpen ? 'p-2 w-full' : 'p-1.5 justify-center'
           }`}
         >
           <button
@@ -299,13 +297,13 @@ export const NavPanel: React.FC<NavPanelProps> = ({
             title={`${currentUser.email} — switch account`}
             aria-label={accountLabel}
             aria-haspopup="dialog"
-            className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left cursor-pointer ${
+            className={`flex min-w-0 flex-1 items-center gap-2 rounded-xl text-left cursor-pointer ${
               isOpen ? '' : 'justify-center'
             }`}
           >
             <span className="w-9 h-9 rounded-full overflow-hidden bg-light-primary-container dark:bg-dark-primary-container text-white flex items-center justify-center text-xs font-bold shrink-0">
               {currentUser.avatarUrl ? (
-                <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover" />
+                <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover block" />
               ) : (
                 initial
               )}
@@ -317,7 +315,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
                     {currentUser.name}
                   </span>
                 )}
-                <span className="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                <span className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
                   {currentUser.email}
                 </span>
               </span>
@@ -329,7 +327,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
               onClick={onToggleTheme}
               title={isDark ? 'Switch to light' : 'Switch to dark'}
               aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface shrink-0 transition-colors cursor-pointer"
             >
               {isDark ? <Sun className="w-4 h-4" strokeWidth={1.9} /> : <Moon className="w-4 h-4" strokeWidth={1.9} />}
             </button>
@@ -339,5 +337,3 @@ export const NavPanel: React.FC<NavPanelProps> = ({
     </div>
   );
 };
-
-export { DockTile };

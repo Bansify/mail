@@ -98,29 +98,33 @@
       }
     </script>
   </head>
-  <body class="overflow-hidden antialiased bg-white dark:bg-[#212121]">
+  <body class="overflow-hidden antialiased bg-[#F7F5FA] dark:bg-[#121118]">
     <!--
-      Crawlable fallback. React replaces this on mount, but a crawler that does not run
-      the app still sees the product name, one description and the four destinations —
-      which is what lets a search result show the site's own name and its shortcuts.
+      Crawlable fallback. React replaces this on mount, and it is visually hidden so no
+      pre-boot splash text flashes before JS mounts, while crawlers still index the
+      product name, description and four destinations.
     -->
     <div id="root">
       <div
         style="
-          font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-          max-width: 40rem;
-          margin: 4rem auto;
-          padding: 0 1.25rem;
-          line-height: 1.6;
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          padding: 0;
+          margin: -1px;
+          overflow: hidden;
+          clip: rect(0, 0, 0, 0);
+          white-space: nowrap;
+          border: 0;
         "
       >
-        <h1 style="font-size: 1.5rem; margin: 0 0 0.5rem">Bansify Mail</h1>
-        <p style="margin: 0 0 1rem; color: #5f6368">
+        <h1>Bansify Mail</h1>
+        <p>
           The inbox for your @bansify.com address. Fast webmail on desktop and mobile, signed
           in with your Bansify Account.
         </p>
         <nav aria-label="Bansify Mail">
-          <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem">
+          <ul>
             <li><a href="https://accounts.bansify.com/login">Sign in with Bansify Accounts</a></li>
             <li><a href="/#inbox">Inbox</a></li>
             <li><a href="/?compose=1#inbox">Compose a message</a></li>

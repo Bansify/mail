@@ -9,7 +9,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
-import { ScallopBadge, ScallopWatermark, StarburstEmblem } from './RailBits';
+import { ScallopBadge, StarburstEmblem } from './RailBits';
 
 export const ComposeModal: React.FC = () => {
   const {
@@ -131,8 +131,6 @@ export const ComposeModal: React.FC = () => {
           : 'sm:bottom-0 sm:right-20 sm:w-[600px] sm:h-[580px] sm:rounded-t-[28px] sm:overflow-hidden'
       }`}
     >
-      <ScallopWatermark className="-top-10 -right-10 w-44 h-44 pointer-events-none" />
-
       {/* Expressive Mobile Top Bar (12-scallop Back + Pill Header + Discard) */}
       <div className="relative z-10 sm:hidden px-3.5 pt-3 pb-2 flex items-center gap-2.5 select-none shrink-0">
         <button

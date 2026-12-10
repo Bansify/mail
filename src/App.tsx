@@ -194,22 +194,10 @@ const MainLayout: React.FC = () => {
   );
 };
 
-/** Full-screen message used while we check the session or when it fails. */
+/** Minimal status screen used only when redirecting to sign-in or when session check fails. */
 const Screen: React.FC<{ title: string; detail?: string; onRetry?: () => void }> = ({ title, detail, onRetry }) => (
   <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-3 bg-light-surface p-6 text-center text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface">
-    <span className="w-20 h-20 rounded-[24px] bg-card-mint overflow-hidden flex items-center justify-center shadow-lg">
-      <img src="/icon-192.png" alt="Bansify Mail" className="w-full h-full object-cover" />
-    </span>
-    <p className="text-[20px] font-bold tracking-tight">
-      <span className="text-light-on-surface dark:text-dark-on-surface">Bansify</span>{' '}
-      <span className="text-light-primary dark:text-card-mint">Mail</span>
-    </p>
-    <p className="text-base font-semibold -mt-1">{title}</p>
-    {!onRetry && (
-      <div className="mt-1 h-[3px] w-40 overflow-hidden rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest">
-        <div className="h-full w-1/3 animate-[loading_1.2s_ease-in-out_infinite] rounded-full bg-light-primary dark:bg-card-mint" />
-      </div>
-    )}
+    <p className="text-base font-semibold">{title}</p>
     {detail && <p className="max-w-md text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{detail}</p>}
     {onRetry && (
       <button
@@ -233,7 +221,13 @@ export default function App() {
     if (accountsWebOrigin) preloadAccountWidget(accountsWebOrigin);
   }, [accountsWebOrigin]);
 
-  if (state.status === 'loading') return <Screen title="Checking your Bansify account…" />;
+  if (state.status === 'loading') {
+    return (
+      <div className="h-[100dvh] w-full bg-light-surface dark:bg-dark-surface">
+        <span className="sr-only">Checking your Bansify account…</span>
+      </div>
+    );
+  }
   if (state.status === 'redirecting') return <Screen title="Redirecting you to sign in…" />;
   if (state.status === 'error') {
     return <Screen title="Can't open Bansify Mail" detail={state.message} onRetry={() => void retry()} />;
