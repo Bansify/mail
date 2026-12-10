@@ -120,7 +120,7 @@ export interface MailContextType {
 
   sendEmail: (data: ComposeData) => Promise<boolean>;
   saveDraft: (data: ComposeData) => void;
-  flushDraftNow: (data?: ComposeData) => Promise<void>;
+  flushDraftNow: (data?: ComposeData) => Promise<boolean>;
 
   // Compose modal state
   composeState: ComposeState;
@@ -193,7 +193,7 @@ export interface MailContextType {
   // Notifications
   toast: ToastInfo | null;
   dismissToast: () => void;
-  showToast: (message: string, action?: { label: string; onClick: () => void }) => void;
+  showToast: (message: string, action?: { label: string; onClick: () => void; durationMs?: number }) => void;
 }
 
 export const MailContext = createContext<MailContextType | null>(null);

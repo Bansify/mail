@@ -115,11 +115,16 @@ export async function batchMessages(db: Db, username: string, input: BatchInput)
   const placeholders = input.ids.map(() => '?').join(', ');
 
   if (input.deleteFromTrash) {
-    const deleted = await db.runCount(
-      `DELETE FROM mail_messages WHERE to_username = ? AND folder = 'trash' AND id IN (${placeholders})`,
-      username,
-      ...input.ids
-    );
+    let deleted = 0;
+    for (let start = 0; start < input.ids.length; start += 99) {
+      const chunk = input.ids.slice(start, start + 99);
+      const chunkPlaceholders = chunk.map(() => '?').join(', ');
+      deleted += await db.runCount(
+        `DELETE FROM mail_messages WHERE to_username = ? AND folder = 'trash' AND id IN (${chunkPlaceholders})`,
+        username,
+        ...chunk
+      );
+    }
     if (deleted > 0) await deleteMetaForIds(db, username, input.ids);
     return { ok: true, updated: deleted };
   }
@@ -155,10 +160,10 @@ export async function batchMessages(db: Db, username: string, input: BatchInput)
   return { ok: true, updated };
 }
 
-/** Empties this user's Trash (or Spam). Other mailboxes are untouched. */
+/** Empties this user's Trash without deleting Spam. Other mailboxes are untouched. */
 export async function emptyTrash(db: Db, username: string): Promise<{ ok: true; deleted: number }> {
   const deleted = await db.runCount(
-    "DELETE FROM mail_messages WHERE to_username = ? AND folder = 'trash'",
+    "DELETE FROM mail_messages WHERE to_username = ? AND folder = 'trash' AND NOT EXISTS (SELECT 1 FROM mail_meta mm WHERE mm.message_id = mail_messages.id AND mm.is_spam = 1)",
     username
   );
   await db.run(

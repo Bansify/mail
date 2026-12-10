@@ -25,12 +25,71 @@ export function cleanMessageId(raw: string | null | undefined): string | null {
   return trimmed || null;
 }
 
+function stripHtmlBlocksAndTagsLinear(
+  input: string,
+  opts: { stripBlocks: readonly string[]; replaceAllTags?: string }
+): string {
+  const lower = input.toLowerCase();
+  let out = '';
+  let i = 0;
+
+  while (i < input.length) {
+    const lt = input.indexOf('<', i);
+    if (lt === -1) {
+      out += input.slice(i);
+      break;
+    }
+    out += input.slice(i, lt);
+
+    const gt = input.indexOf('>', lt + 1);
+    if (gt === -1) {
+      // Unclosed '<' tail: treat as literal text if stripping tags to remain O(n).
+      out += opts.replaceAllTags !== undefined ? ' ' : input.slice(lt);
+      break;
+    }
+
+    const inner = lower.slice(lt + 1, gt).trim();
+    const tagMatch = /^([a-z0-9]+)/.exec(inner);
+    const tag = tagMatch ? tagMatch[1] : '';
+
+    if (tag && opts.stripBlocks.includes(tag) && !inner.endsWith('/')) {
+      const closeNeedle = `</${tag}>`;
+      const closeIdx = lower.indexOf(closeNeedle, gt + 1);
+      if (closeIdx !== -1) {
+        out += opts.replaceAllTags !== undefined ? ' ' : '';
+        i = closeIdx + closeNeedle.length;
+        continue;
+      }
+      // Unclosed block tag (<style> without </style>): drop just the open tag, O(n).
+      i = gt + 1;
+      continue;
+    }
+
+    if (opts.replaceAllTags !== undefined) {
+      if (
+        inner === 'br' ||
+        inner === 'br/' ||
+        inner === '/p' ||
+        inner === '/div' ||
+        inner === '/li' ||
+        inner === '/tr' ||
+        /^\/h[1-6]$/.test(inner)
+      ) {
+        out += '\n';
+      } else {
+        out += opts.replaceAllTags;
+      }
+    } else {
+      out += input.slice(lt, gt + 1);
+    }
+    i = gt + 1;
+  }
+
+  return out;
+}
+
 export function stripHtmlTagsToText(html: string): string {
-  return html
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<(?:br|\/p|\/div|\/li|\/tr|\/h[1-6])\b[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+  return stripHtmlBlocksAndTagsLinear(html, { stripBlocks: ['style', 'script'], replaceAllTags: ' ' })
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
@@ -110,58 +169,53 @@ export async function upsertMailMeta(
     labels?: string[];
   }
 ): Promise<void> {
-  const existing = await db.first<{
-    thread_id: string | null;
-    in_reply_to: string | null;
-    references_header: string | null;
-    reply_to: string | null;
-    auth_status: string | null;
-    trashed_at: string | null;
-    updated_at: string | null;
-    is_spam: number;
-    labels_json: string;
-  }>('SELECT * FROM mail_meta WHERE message_id = ? AND to_username = ? LIMIT 1', messageId, username);
+  const hasThreadId = patch.threadId !== undefined ? 1 : 0;
+  const hasInReplyTo = patch.inReplyTo !== undefined ? 1 : 0;
+  const hasRefs = patch.references !== undefined ? 1 : 0;
+  const hasReplyTo = patch.replyTo !== undefined ? 1 : 0;
+  const hasAuthStatus = patch.authStatus !== undefined ? 1 : 0;
+  const hasTrashedAt = patch.clearTrashedAt || patch.trashedAt !== undefined ? 1 : 0;
+  const hasIsSpam = patch.isSpam !== undefined ? 1 : 0;
+  const hasLabels = patch.labels !== undefined ? 1 : 0;
 
-  const threadId = patch.threadId !== undefined ? patch.threadId : existing?.thread_id ?? null;
-  const inReplyTo = patch.inReplyTo !== undefined ? patch.inReplyTo : existing?.in_reply_to ?? null;
-  const refs = patch.references !== undefined ? patch.references : existing?.references_header ?? null;
-  const replyTo = patch.replyTo !== undefined ? patch.replyTo : existing?.reply_to ?? null;
-  const authStatus = patch.authStatus !== undefined ? patch.authStatus : existing?.auth_status ?? null;
-  const trashedAt = patch.clearTrashedAt
-    ? null
-    : patch.trashedAt !== undefined
-      ? patch.trashedAt
-      : existing?.trashed_at ?? null;
-  const updatedAt = patch.updatedAt !== undefined ? patch.updatedAt : existing?.updated_at ?? new Date().toISOString();
-  const isSpam = patch.isSpam !== undefined ? (patch.isSpam ? 1 : 0) : existing?.is_spam ?? 0;
-  const labelsJson = patch.labels !== undefined ? JSON.stringify(patch.labels) : existing?.labels_json ?? '[]';
+  const trashedAtVal = patch.clearTrashedAt ? null : patch.trashedAt ?? null;
+  const updatedAt = patch.updatedAt ?? new Date().toISOString();
 
   await db.run(
     `INSERT INTO mail_meta (
        message_id, to_username, thread_id, in_reply_to, references_header,
        reply_to, auth_status, trashed_at, updated_at, is_spam, labels_json
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
      ON CONFLICT(message_id) DO UPDATE SET
-       thread_id = excluded.thread_id,
-       in_reply_to = excluded.in_reply_to,
-       references_header = excluded.references_header,
-       reply_to = excluded.reply_to,
-       auth_status = excluded.auth_status,
-       trashed_at = excluded.trashed_at,
-       updated_at = excluded.updated_at,
-       is_spam = excluded.is_spam,
-       labels_json = excluded.labels_json`,
+       thread_id = CASE WHEN ?12 THEN ?3 ELSE mail_meta.thread_id END,
+       in_reply_to = CASE WHEN ?13 THEN ?4 ELSE mail_meta.in_reply_to END,
+       references_header = CASE WHEN ?14 THEN ?5 ELSE mail_meta.references_header END,
+       reply_to = CASE WHEN ?15 THEN ?6 ELSE mail_meta.reply_to END,
+       auth_status = CASE WHEN ?16 THEN ?7 ELSE mail_meta.auth_status END,
+       trashed_at = CASE WHEN ?17 THEN ?8 ELSE mail_meta.trashed_at END,
+       updated_at = ?9,
+       is_spam = CASE WHEN ?18 THEN ?10 ELSE mail_meta.is_spam END,
+       labels_json = CASE WHEN ?19 THEN ?11 ELSE mail_meta.labels_json END
+     WHERE mail_meta.to_username = ?2`,
     messageId,
     username,
-    threadId,
-    inReplyTo,
-    refs,
-    replyTo,
-    authStatus,
-    trashedAt,
+    patch.threadId ?? null,
+    patch.inReplyTo ?? null,
+    patch.references ?? null,
+    patch.replyTo ?? null,
+    patch.authStatus ?? null,
+    trashedAtVal,
     updatedAt,
-    isSpam,
-    labelsJson
+    patch.isSpam ? 1 : 0,
+    patch.labels !== undefined ? JSON.stringify(patch.labels) : '[]',
+    hasThreadId,
+    hasInReplyTo,
+    hasRefs,
+    hasReplyTo,
+    hasAuthStatus,
+    hasTrashedAt,
+    hasIsSpam,
+    hasLabels
   );
 }
 
@@ -176,35 +230,54 @@ export async function setBatchMetaState(
   const trashedAt = opts.isTrashed ? nowIso : null;
   const isSpam = opts.isSpam ? 1 : 0;
 
-  for (const id of ids) {
+  for (let start = 0; start < ids.length; start += 95) {
+    const chunk = ids.slice(start, start + 95);
+    const placeholders = chunk.map(() => '?').join(', ');
     await db.run(
       `INSERT INTO mail_meta (message_id, to_username, trashed_at, updated_at, is_spam)
-       VALUES (?, ?, ?, ?, ?)
+       SELECT id, to_username, ?, ?, ?
+         FROM mail_messages
+        WHERE to_username = ? AND id IN (${placeholders})
        ON CONFLICT(message_id) DO UPDATE SET
          trashed_at = excluded.trashed_at,
          updated_at = excluded.updated_at,
-         is_spam = excluded.is_spam`,
-      id,
-      username,
+         is_spam = excluded.is_spam
+       WHERE mail_meta.to_username = excluded.to_username`,
       trashedAt,
       nowIso,
-      isSpam
+      isSpam,
+      username,
+      ...chunk
     );
   }
 }
 
 export async function deleteMetaForIds(db: Db, username: string, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
-  const placeholders = ids.map(() => '?').join(', ');
-  await db.run(`DELETE FROM mail_meta WHERE to_username = ? AND message_id IN (${placeholders})`, username, ...ids);
+  for (let start = 0; start < ids.length; start += 95) {
+    const chunk = ids.slice(start, start + 95);
+    const placeholders = chunk.map(() => '?').join(', ');
+    await db.run(
+      `DELETE FROM mail_meta
+        WHERE to_username = ?
+          AND message_id IN (${placeholders})
+          AND NOT EXISTS (SELECT 1 FROM mail_messages m WHERE m.id = mail_meta.message_id AND m.to_username = mail_meta.to_username)`,
+      username,
+      ...chunk
+    );
+  }
 }
 
 export function utcDayKey(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-export async function getEffectiveDailySendCount(db: Db, username: string, sentRowsCount: number, now?: Date): Promise<number> {
-  const dayKey = utcDayKey(now);
+export async function getEffectiveDailySendCount(
+  db: Db,
+  username: string,
+  sentRowsCount: number,
+  dayKey: string = utcDayKey()
+): Promise<number> {
   const row = await db.first<{ count: number }>(
     'SELECT count FROM mail_daily_sends WHERE username = ? AND day_key = ? LIMIT 1',
     username,
@@ -213,27 +286,41 @@ export async function getEffectiveDailySendCount(db: Db, username: string, sentR
   return Math.max(Number(row?.count ?? 0), sentRowsCount);
 }
 
-export async function recordDailySend(db: Db, username: string, seededBase: number, now?: Date): Promise<number> {
-  const dayKey = utcDayKey(now);
+export async function recordDailySend(
+  db: Db,
+  username: string,
+  seededBase: number,
+  limit: number,
+  dayKey: string = utcDayKey()
+): Promise<{ reserved: boolean; count: number }> {
   await db.run(
     `INSERT INTO mail_daily_sends (username, day_key, count)
      VALUES (?, ?, ?)
      ON CONFLICT(username, day_key) DO UPDATE SET
-       count = MAX(mail_daily_sends.count + 1, excluded.count)`,
+       count = MAX(mail_daily_sends.count, excluded.count)`,
     username,
     dayKey,
-    seededBase + 1
+    seededBase
+  );
+  const changed = await db.runCount(
+    'UPDATE mail_daily_sends SET count = count + 1 WHERE username = ? AND day_key = ? AND count < ?',
+    username,
+    dayKey,
+    limit
   );
   const row = await db.first<{ count: number }>(
     'SELECT count FROM mail_daily_sends WHERE username = ? AND day_key = ? LIMIT 1',
     username,
     dayKey
   );
-  return Number(row?.count ?? seededBase + 1);
+  return { reserved: changed > 0, count: Number(row?.count ?? seededBase) };
 }
 
-export async function releaseDailySend(db: Db, username: string, now?: Date): Promise<void> {
-  const dayKey = utcDayKey(now);
+export async function releaseDailySend(
+  db: Db,
+  username: string,
+  dayKey: string = utcDayKey()
+): Promise<void> {
   await db.run(
     'UPDATE mail_daily_sends SET count = MAX(count - 1, 0) WHERE username = ? AND day_key = ?',
     username,
@@ -318,8 +405,9 @@ export async function updateUserPreferences(
 }
 
 export function sanitizeOutboundHtml(raw: string): string {
-  return raw
-    .replace(/<(script|iframe|object|embed|form|base|meta)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+  return stripHtmlBlocksAndTagsLinear(raw, {
+    stripBlocks: ['script', 'iframe', 'object', 'embed', 'form', 'base', 'meta'],
+  })
     .replace(/<(script|iframe|object|embed|form|base|meta)\b[^>]*\/?>/gi, '')
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1=$2#$2');

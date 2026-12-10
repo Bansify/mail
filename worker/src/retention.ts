@@ -141,12 +141,19 @@ async function enforceQuota(db: Db, username: string, quotaBytes: number): Promi
       // A little headroom so we do not need a second round for one big mail.
       if (freed >= excess) break;
     }
-    const placeholders = ids.map(() => '?').join(',');
-    removed += await db.runCount(
-      `DELETE FROM mail_messages WHERE to_username = ? AND id IN (${placeholders})`,
-      username,
-      ...ids
-    );
+    for (let start = 0; start < ids.length; start += 99) {
+      const chunk = ids.slice(start, start + 99);
+      const placeholders = chunk.map(() => '?').join(',');
+      removed += await db.runCount(
+        `DELETE FROM mail_messages
+          WHERE to_username = ?
+            AND is_starred = 0
+            AND folder != 'drafts'
+            AND id IN (${placeholders})`,
+        username,
+        ...chunk
+      );
+    }
   }
   return removed;
 }

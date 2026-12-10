@@ -11,23 +11,24 @@ export function isValidEmailAddress(email: string): boolean {
   return clean.length > 0 && clean.length <= 254 && EMAIL_RE.test(clean);
 }
 
-/** Splits pasted/typed multi-address strings by comma, semicolon or whitespace. */
+/** Splits pasted/typed multi-address strings without silently dropping mailboxes. */
 export function parseRecipientTokens(raw: string): { valid: string[]; invalid: string[] } {
-  const parts = raw
+  // Split multiple pasted mailboxes like `Alice <a@b.com> Bob <c@d.com>` cleanly.
+  const normalized = raw.replace(/>\s+(?=[^\s,;])/g, '>, ');
+  const parts = normalized
     .split(/[,;\n\r]+/)
-    .map((part) => {
-      const match = part.match(/<([^<>\s]+@[^<>\s]+)>/);
-      return (match ? match[1] : part).trim().toLowerCase();
-    })
+    .map((segment) => segment.trim())
     .filter(Boolean);
 
   const valid: string[] = [];
   const invalid: string[] = [];
-  for (const addr of parts) {
+  for (const part of parts) {
+    const angleMatch = /^[^<>]*<([^<>\s]+@[^<>\s]+)>$/.exec(part);
+    const addr = (angleMatch ? angleMatch[1] : part).trim().toLowerCase();
     if (isValidEmailAddress(addr)) {
       if (!valid.includes(addr)) valid.push(addr);
     } else {
-      invalid.push(addr);
+      invalid.push(part);
     }
   }
   return { valid, invalid };

@@ -1,32 +1,8 @@
 // =============================================================================
-// Bansify Mail Worker: one Worker with two entry points.
-//
-//   fetch()  -> REST API under /api/* (route: mail.bansify.com/api/*)
-//   email()  -> inbound mail from Cloudflare Email Routing (catch-all)
-//
-// Storage is Cloudflare D1 (`env.DB`, database `mail`). Zero Supabase.
-//
-// Endpoints (all JSON, all need a signed-in Accounts session except /api/health):
-//   GET    /api/health                     (public: D1 readiness + config booleans)
-//   GET    /api/session                    identity + metadata (unchanged shape)
-//   GET    /api/session?meta=0             identity only: what the app boots on
-//   GET    /api/session/meta               unread + quota (deferred, non-blocking)
-//   GET    /api/mail/settings              storage + retention
-//   PATCH  /api/mail/settings              { retentionLimit: 500 | 1500 | 0 }
-//   GET    /api/mail/messages?folder=inbox|starred|sent|drafts|trash&limit=&before=
-//   GET    /api/mail/messages/:id
-//   PATCH  /api/mail/messages/:id          { isRead?, isStarred?, moveToTrash?, moveToInbox?, folder? }
-//   DELETE /api/mail/messages/:id          only for items already in Trash
-//   POST   /api/mail/messages/batch        { ids[], isRead? | isStarred? | moveToTrash? | moveToInbox? | deleteFromTrash? }
-//   DELETE /api/mail/trash                 empty this user's Trash
-//   POST   /api/mail/drafts                { id?, to, cc, bcc, subject, body }
-//   DELETE /api/mail/drafts/:id
-//   POST   /api/mail/send                  { to, cc?, bcc?, subject, body, draftId? }
-//   GET    /api/mail/accounts              signed-in accounts + per-account unread
-//   POST   /api/mail/accounts/switch        { id } -> switch the active account
-//   POST   /api/mail/accounts/signout       { id } -> sign one account out
-//   POST   /api/mail/accounts/signout-all          -> sign every account out
-//   GET    /api/mail/accounts/add          302 to Accounts sign-in in append mode
+// Bansify Mail Worker: REST API (`/api/*`) + Cloudflare Email Routing (`email()`).
+// Storage: Cloudflare D1 (`env.DB`, database `mail`). Zero Supabase.
+// Endpoints: /api/health, /api/session{,/meta}, /api/mail/{settings,preferences,
+// messages,threads/:id,messages/batch,trash,drafts,send,accounts/*}.
 // =============================================================================
 
 import { readConfig, configStatus, type Config, type Env } from './config';
@@ -135,8 +111,9 @@ async function handleSend(request: Request, env: Env, config: Config, session: S
   const provider = requireSendProvider(env);
 
   const db = await Db.from(env);
+  const dayKey = mail.utcDayKey();
   const sentRowsToday = await mail.countSentToday(db, session.username);
-  const sentBefore = await mail.getEffectiveDailySendCount(db, session.username, sentRowsToday);
+  const sentBefore = await mail.getEffectiveDailySendCount(db, session.username, sentRowsToday, dayKey);
   if (sentBefore >= config.dailySendLimit) {
     throw new HttpError(429, 'daily_limit', `Daily send limit reached (${config.dailySendLimit} per day).`, {
       limit: config.dailySendLimit,
@@ -144,8 +121,15 @@ async function handleSend(request: Request, env: Env, config: Config, session: S
     });
   }
 
-  // Reserve slot before dispatching to close the concurrent TOCTOU + deletion bypass.
-  const reservedCount = await mail.recordDailySend(db, session.username, sentBefore);
+  // Reserve slot atomically before dispatching to close concurrent TOCTOU + deletion bypass.
+  const reservation = await mail.recordDailySend(db, session.username, sentBefore, config.dailySendLimit, dayKey);
+  if (!reservation.reserved) {
+    throw new HttpError(429, 'daily_limit', `Daily send limit reached (${config.dailySendLimit} per day).`, {
+      limit: config.dailySendLimit,
+      remaining: 0,
+    });
+  }
+  const reservedCount = reservation.count;
   const from = deriveEmail(session.username, config.appDomain);
   const html = rawHtml || mail.textToHtml(text);
 
@@ -164,7 +148,7 @@ async function handleSend(request: Request, env: Env, config: Config, session: S
     });
     providerId = out.providerId;
   } catch (err) {
-    await mail.releaseDailySend(db, session.username).catch(() => {});
+    await mail.releaseDailySend(db, session.username, dayKey).catch(() => {});
     throw err;
   }
 

@@ -68,9 +68,9 @@ export function sanitizeEmailHtml(
     return ` style=${q}${res.css}${q}`;
   });
 
-  // Neutralize dangerous href/src URI schemes & force safe external link target
+  // Neutralize dangerous href/src/srcset URI schemes & force safe external link target
   clean = clean.replace(
-    /\b(href|src|poster|background)\s*=\s*(["'])([\s\S]*?)\2/gi,
+    /\b(href|src|srcset|poster|background)\s*=\s*(["'])([\s\S]*?)\2/gi,
     (_m, attr: string, q: string, rawVal: string) => {
       const attrLower = attr.toLowerCase();
       const trimmed = rawVal.trim();
@@ -85,6 +85,14 @@ export function sanitizeEmailHtml(
           unsubscribeUrl = trimmed;
         }
         return `href=${q}${trimmed}${q} target="_blank" rel="noopener noreferrer"`;
+      }
+
+      if (attrLower === 'srcset') {
+        if (blockExternal && /(https?:|\/\/)/i.test(trimmed)) {
+          hasBlockedImages = true;
+          return `data-blocked-srcset=${q}${trimmed}${q}`;
+        }
+        return `${attrLower}=${q}${trimmed}${q}`;
       }
 
       const isRemote = /^https?:\/\//i.test(trimmed) || trimmed.startsWith('//');
@@ -121,18 +129,21 @@ export function htmlToReadableText(html: string): string {
     .trim();
 }
 
-const EMAIL_CSP =
+const EMAIL_CSP_ALLOWED =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:; font-src 'none'; media-src 'none'; object-src 'none';";
+const EMAIL_CSP_BLOCKED =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; media-src 'none'; object-src 'none';";
 
-export function buildEmailSrcDoc(bodyHtml: string, dark: boolean): string {
+export function buildEmailSrcDoc(bodyHtml: string, dark: boolean, blockExternal = true): string {
   const color = dark ? '#e3e3e3' : '#1f1f1f';
   const linkColor = dark ? '#a8c7fa' : '#0b57d0';
   const quoteBorder = dark ? '#444746' : '#c4c7c5';
+  const csp = blockExternal ? EMAIL_CSP_BLOCKED : EMAIL_CSP_ALLOWED;
   return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${EMAIL_CSP}">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
 <style>
   html, body {
     margin: 0; padding: 0;
@@ -160,13 +171,22 @@ export function estimateHtmlHeight(html: string): number {
 }
 
 export function buildReplyRecipients(
-  email: { senderEmail: string; replyTo?: string | null; toRecipients: string[]; ccRecipients: string[] },
+  email: { senderEmail: string; replyTo?: string | null; toRecipients: string[]; ccRecipients: string[]; folder?: string },
   me: string,
   replyAll: boolean
 ): { to: string[]; cc: string[] } {
   const myAddr = extractEmailAddress(me);
-  const primaryReply = extractEmailAddress(email.replyTo || email.senderEmail);
-  const baseTo = [primaryReply].filter(Boolean);
+  const isSentFromMe =
+    email.folder === 'sent' ||
+    (extractEmailAddress(email.senderEmail) === myAddr && !email.replyTo && email.toRecipients.length > 0);
+
+  const baseTo = isSentFromMe
+    ? Array.from(new Set(email.toRecipients.map(extractEmailAddress).filter((a) => a && a !== myAddr)))
+    : [extractEmailAddress(email.replyTo || email.senderEmail)].filter(Boolean);
+
+  if (baseTo.length === 0 && email.toRecipients.length > 0) {
+    baseTo.push(extractEmailAddress(email.toRecipients[0]));
+  }
   if (!replyAll) return { to: baseTo, cc: [] };
 
   const ccSet = new Set<string>();

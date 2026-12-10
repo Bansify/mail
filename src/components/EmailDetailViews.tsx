@@ -22,7 +22,8 @@ export function printEmailMessage(email: EmailMessage): void {
   const safeBody = email.bodyHtml
     ? sanitizeEmailHtml(email.bodyHtml, { blockExternalImages: false }).html
     : `<pre style="white-space:pre-wrap;font-family:sans-serif;">${escapeHtmlText(email.bodyText || '')}</pre>`;
-  const win = window.open('', '_blank', 'noopener,noreferrer');
+  const win = window.open('', '_blank');
+  if (win) win.opener = null;
   if (!win) {
     window.print();
     return;

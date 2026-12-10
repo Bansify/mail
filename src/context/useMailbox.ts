@@ -8,7 +8,7 @@ import type { EmailFolder, EmailMessage } from '../types/email';
 import { mailApi } from '../services/mailApi';
 import { errorText, toEmailMessage } from './mailHelpers';
 import { PAGE_SIZE, type SearchFilterOptions } from './mailContextTypes';
-import { folderFromHash, onUrlFolderChange, writeFolderToUrl } from '../services/authuser';
+import { currentAuthUser, folderFromHash, onUrlFolderChange, writeFolderToUrl } from '../services/authuser';
 import { accountMailboxCache, getCachedDetail, setCachedDetail } from '../services/mailboxCache';
 import { useMailboxActions } from './useMailboxActions';
 
@@ -184,8 +184,10 @@ export function useMailbox({
     void loadFolder(currentFolder);
   }, [currentFolder, loadFolder]);
 
+  const mountedAuthuserRef = useRef(currentAuthUser());
   useEffect(() => {
     return onUrlFolderChange((nextFolder) => {
+      if (currentAuthUser() !== mountedAuthuserRef.current) return;
       setCurrentFolderState((prev) => (prev === nextFolder ? prev : nextFolder));
       setSelectedEmailId(null);
       setSelectedIds([]);

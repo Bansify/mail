@@ -292,7 +292,11 @@ export const EmailDetail: React.FC = () => {
             <iframe
               title="Message body"
               sandbox="allow-popups allow-popups-to-escape-sandbox"
-              srcDoc={buildEmailSrcDoc(sanitized.html, theme === 'dark')}
+              srcDoc={buildEmailSrcDoc(
+                sanitized.html,
+                theme === 'dark',
+                userPreferences.blockExternalImages && !allowExternalImages
+              )}
               className="w-full border-0 bg-transparent"
               style={{ height: `${iframeHeight}px` }}
             />

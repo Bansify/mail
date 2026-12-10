@@ -40,15 +40,19 @@ export const ComposeModal: React.FC = () => {
     [emails, currentUser.email]
   );
 
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    setShowCc(composeState.data.cc.length > 0);
-    setShowBcc(composeState.data.bcc.length > 0);
-    setToInput('');
-    setCcInput('');
-    setBccInput('');
-    setRecipientError(null);
-    setShowPreview(false);
-  }, [composeState.isOpen, composeState.data.id]);
+    if (composeState.isOpen && !wasOpenRef.current) {
+      setShowCc(composeState.data.cc.length > 0);
+      setShowBcc(composeState.data.bcc.length > 0);
+      setToInput('');
+      setCcInput('');
+      setBccInput('');
+      setRecipientError(null);
+      setShowPreview(false);
+    }
+    wasOpenRef.current = composeState.isOpen;
+  }, [composeState.isOpen, composeState.data.cc.length, composeState.data.bcc.length]);
 
   useEffect(() => {
     if (!composeState.isOpen) return;
@@ -93,9 +97,9 @@ export const ComposeModal: React.FC = () => {
     return merged;
   };
 
-  const handleCloseAndFlush = () => {
-    void flushDraftNow(data);
-    closeCompose();
+  const handleCloseAndFlush = async () => {
+    const saved = await flushDraftNow(data);
+    if (saved) closeCompose();
   };
 
   const handleRemoveRecipient = (field: 'to' | 'cc' | 'bcc', email: string) => {
@@ -117,12 +121,27 @@ export const ComposeModal: React.FC = () => {
     }, 0);
   };
 
+  const parsePending = (existing: string[], raw: string): string[] | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return existing;
+    const { valid, invalid } = parseRecipientTokens(trimmed);
+    if (invalid.length > 0) {
+      setRecipientError(`Invalid email address: ${invalid[0]}`);
+      return null;
+    }
+    const merged = [...existing];
+    for (const addr of valid) {
+      if (!merged.includes(addr)) merged.push(addr);
+    }
+    return merged;
+  };
+
   const handleSend = async () => {
-    const nextTo = commitRecipientTokens('to', toInput);
+    const nextTo = parsePending(data.to, toInput);
     if (!nextTo) return;
-    const nextCc = commitRecipientTokens('cc', ccInput);
+    const nextCc = parsePending(data.cc, ccInput);
     if (!nextCc) return;
-    const nextBcc = commitRecipientTokens('bcc', bccInput);
+    const nextBcc = parsePending(data.bcc, bccInput);
     if (!nextBcc) return;
 
     if (nextTo.length === 0) {
@@ -130,21 +149,20 @@ export const ComposeModal: React.FC = () => {
       return;
     }
 
+    setRecipientError(null);
+    const updatedData = { ...data, to: nextTo, cc: nextCc, bcc: nextBcc };
+    setComposeData(updatedData);
+    setToInput('');
+    setCcInput('');
+    setBccInput('');
+
     const payload = {
-      ...data,
-      to: nextTo,
-      cc: nextCc,
-      bcc: nextBcc,
-      bodyHtml: renderSimpleBodyHtml(data.body),
+      ...updatedData,
+      bodyHtml: renderSimpleBodyHtml(updatedData.body),
     };
     setIsSending(true);
     try {
-      const ok = await sendEmail(payload);
-      if (ok) {
-        setToInput('');
-        setCcInput('');
-        setBccInput('');
-      }
+      await sendEmail(payload);
     } finally {
       setIsSending(false);
     }

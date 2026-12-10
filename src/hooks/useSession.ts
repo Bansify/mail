@@ -206,10 +206,15 @@ export function useSession() {
   }, []);
 
   /**
-   * Back/Forward between /u/0/ and /u/1/. Reading a slot through the selector
-   * does NOT change the browser-wide active account, so other tabs are safe.
+   * Back/Forward between /u/0/ and /u/1/. Same-account folder hash navigation
+   * leaves identity alone so temporary Accounts outages don't block reading.
    */
-  useEffect(() => onUrlAccountChange(() => void refresh()), [refresh]);
+  useEffect(() => {
+    return onUrlAccountChange((nextIndex) => {
+      if (state.status === 'ready' && nextIndex === state.info.authuser) return;
+      void refresh();
+    });
+  }, [refresh, state]);
 
   return { state, retry: load, refresh, applyAccount, epoch };
 }

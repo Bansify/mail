@@ -385,20 +385,24 @@ export const mailApi = {
     return `${accountsWebOrigin.replace(/\/+$/, '')}/signin?${qs.toString()}`;
   },
 
-  send: (payload: {
-    to: string[];
-    cc: string[];
-    bcc: string[];
-    subject: string;
-    body: string;
-    bodyHtml?: string | null;
-    inReplyTo?: string | null;
-    references?: string | null;
-    threadId?: string | null;
-    draftId?: string;
-  }) =>
+  send: (
+    payload: {
+      to: string[];
+      cc: string[];
+      bcc: string[];
+      subject: string;
+      body: string;
+      bodyHtml?: string | null;
+      inReplyTo?: string | null;
+      references?: string | null;
+      threadId?: string | null;
+      draftId?: string;
+    },
+    opts: { authuser?: number } = {}
+  ) =>
     request<{ id: string | null; sent: true; saved: boolean; remainingToday: number }>('/mail/send', {
       method: 'POST',
       body: payload,
+      authuser: opts.authuser,
     }),
 };

@@ -362,45 +362,59 @@ export async function insertMessage(db: Db, input: NewMessageInput): Promise<Mes
 
   const id = input.id ?? crypto.randomUUID();
   const receivedAt = input.receivedAt ?? new Date().toISOString();
-  await db.run(
-    `INSERT INTO mail_messages
-       (id, to_username, from_email, from_name, to_email, cc_emails, bcc_emails,
-        subject, snippet, body_text, body_html, body_gzip, size_bytes, attachments,
-        folder, is_read, is_starred, provider_id, received_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    id,
-    input.username,
-    input.fromEmail,
-    input.fromName,
-    toEmail,
-    JSON.stringify(cc),
-    JSON.stringify(bcc),
-    input.subject,
-    payload.snippet,
-    payload.bodyGzip,
-    payload.sizeBytes,
-    JSON.stringify(attachments),
-    input.folder,
-    input.isRead ? 1 : 0,
-    input.isStarred ? 1 : 0,
-    input.providerId,
-    receivedAt
-  );
   const threadId = await resolveThreadId(db, input.username, {
     inReplyTo: input.inReplyTo,
     references: input.references,
     explicitThreadId: input.threadId,
   });
-  await upsertMailMeta(db, input.username, id, {
-    threadId,
-    inReplyTo: input.inReplyTo ?? null,
-    references: input.references ?? null,
-    replyTo: input.replyTo ?? null,
-    authStatus: input.authStatus ?? null,
-    trashedAt: input.trashedAt ?? (input.folder === 'trash' ? receivedAt : null),
-    updatedAt: receivedAt,
-    isSpam: Boolean(input.isSpam),
-  });
+  const trashedAtVal = input.trashedAt ?? (input.folder === 'trash' ? receivedAt : null);
+
+  await db.batch([
+    {
+      sql: `INSERT INTO mail_messages
+         (id, to_username, from_email, from_name, to_email, cc_emails, bcc_emails,
+          subject, snippet, body_text, body_html, body_gzip, size_bytes, attachments,
+          folder, is_read, is_starred, provider_id, received_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      params: [
+        id,
+        input.username,
+        input.fromEmail,
+        input.fromName,
+        toEmail,
+        JSON.stringify(cc),
+        JSON.stringify(bcc),
+        input.subject,
+        payload.snippet,
+        payload.bodyGzip,
+        payload.sizeBytes,
+        JSON.stringify(attachments),
+        input.folder,
+        input.isRead ? 1 : 0,
+        input.isStarred ? 1 : 0,
+        input.providerId,
+        receivedAt,
+      ],
+    },
+    {
+      sql: `INSERT INTO mail_meta (
+         message_id, to_username, thread_id, in_reply_to, references_header,
+         reply_to, auth_status, trashed_at, updated_at, is_spam, labels_json
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]')`,
+      params: [
+        id,
+        input.username,
+        threadId,
+        input.inReplyTo ?? null,
+        input.references ?? null,
+        input.replyTo ?? null,
+        input.authStatus ?? null,
+        trashedAtVal,
+        receivedAt,
+        input.isSpam ? 1 : 0,
+      ],
+    },
+  ]);
   return toDetailDto(await selectJoinedRow(db, input.username, id));
 }
 

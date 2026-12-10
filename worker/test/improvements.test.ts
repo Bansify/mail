@@ -175,3 +175,47 @@ test('batch endpoint rejects conflicting operations and threads endpoint returns
   assert.ok(threadBody.messages.some((m: { id: string }) => m.id === sent.id));
   assert.ok(MAIL_ORIGIN.includes('mail.test'));
 });
+
+test('isRead PATCH preserves Spam state, emptyTrash spares Spam, and mixed batches protect foreign/surviving rows', async () => {
+  h.stub = fullStub;
+  const spamId = await seedMessage({ subject: 'Spam Item' });
+  const trashId = await seedMessage({ subject: 'Trash Item' });
+  const inboxId = await seedMessage({ subject: 'Inbox Survivor' });
+  const bobId = await seedMessage({ username: 'bob', subject: 'Bob Mail' });
+
+  await worker.fetch(authed(`/api/mail/messages/${spamId}`, writeInit('PATCH', { moveToSpam: true })), h.env);
+  await worker.fetch(authed(`/api/mail/messages/${trashId}`, writeInit('PATCH', { moveToTrash: true })), h.env);
+  await worker.fetch(authed(`/api/mail/messages/${inboxId}`, writeInit('PATCH', { isRead: true })), h.env);
+
+  // Toggling read on a spam row must keep it in Spam (is_spam=1, folder=spam).
+  const readSpam = await worker.fetch(
+    authed(`/api/mail/messages/${spamId}`, writeInit('PATCH', { isRead: true })),
+    h.env
+  );
+  assert.equal(readSpam.status, 200);
+  const readSpamBody = await readSpam.json();
+  assert.equal(readSpamBody.message.folder, 'spam');
+  assert.equal(readSpamBody.message.isSpam, true);
+
+  // Mixed batch with owned trash + owned inbox + foreign Bob ID must not purge inbox or corrupt Bob metadata.
+  await worker.fetch(
+    authed('/api/mail/messages/batch', writeInit('POST', { ids: [trashId, inboxId, bobId], deleteFromTrash: true })),
+    h.env
+  );
+  const inboxAfter = await worker.fetch(authed(`/api/mail/messages/${inboxId}`), h.env);
+  assert.equal(inboxAfter.status, 200);
+  const inboxMeta = await (await Db.from(h.env)).first<{ message_id: string }>(
+    'SELECT message_id FROM mail_meta WHERE message_id = ?',
+    inboxId
+  );
+  assert.ok(inboxMeta, 'surviving inbox message keeps its mail_meta row');
+
+  // Empty Trash must leave Spam untouched.
+  const trashAgain = await seedMessage({ subject: 'Trash Item 2' });
+  await worker.fetch(authed(`/api/mail/messages/${trashAgain}`, writeInit('PATCH', { moveToTrash: true })), h.env);
+  await worker.fetch(authed('/api/mail/trash', writeInit('DELETE', {})), h.env);
+
+  const spamCheck = await worker.fetch(authed('/api/mail/messages?folder=spam'), h.env);
+  const spamIds = (await spamCheck.json()).messages.map((m: { id: string }) => m.id);
+  assert.ok(spamIds.includes(spamId), 'emptyTrash must never delete Spam messages');
+});

@@ -178,6 +178,21 @@ export class Db {
     }
   }
 
+  /** Executes multiple prepared statements atomically in a single D1 batch. */
+  async batch(statements: Array<{ sql: string; params?: DbParam[] }>): Promise<void> {
+    if (statements.length === 0) return;
+    try {
+      await this.d1.batch(
+        statements.map(({ sql, params }) => {
+          const stmt = this.d1.prepare(sql);
+          return params && params.length > 0 ? stmt.bind(...params) : stmt;
+        })
+      );
+    } catch (err) {
+      throw this.fail(statements[0].sql, err);
+    }
+  }
+
   private fail(sql: string, err: unknown): HttpError {
     // Statement text only - never bound values (they can hold mail content).
     console.error('d1_error', sql.split(/\s+/).slice(0, 3).join(' '), err instanceof Error ? err.message : String(err));

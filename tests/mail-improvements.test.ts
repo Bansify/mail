@@ -2,7 +2,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeEmailHtml, htmlToReadableText, extractEmailAddress } from '../src/lib/sanitizeHtml.ts';
+import {
+  sanitizeEmailHtml,
+  buildEmailSrcDoc,
+  buildReplyRecipients,
+  htmlToReadableText,
+  extractEmailAddress,
+} from '../src/lib/sanitizeHtml.ts';
 import { parseRecipientTokens, isValidEmailAddress } from '../src/lib/addressBook.ts';
 import {
   accountMailboxCache,
@@ -29,6 +35,14 @@ test('sanitizeEmailHtml strips scripts, handlers, javascript URIs and blocks tra
   assert.ok(blocked.html.includes('data-blocked-src="https://tracker.example/pixel.png"'));
   assert.ok(blocked.html.includes('Inline image unavailable without R2 storage'));
 
+  const srcsetBlocked = sanitizeEmailHtml('<img srcset="https://tracker.example/2x.png 2x" />', {
+    blockExternalImages: true,
+  });
+  assert.equal(srcsetBlocked.hasBlockedImages, true);
+  assert.ok(!srcsetBlocked.html.includes(' srcset='));
+  assert.ok(buildEmailSrcDoc('<p>hi</p>', false, true).includes('img-src data:;'));
+  assert.ok(buildEmailSrcDoc('<p>hi</p>', false, false).includes('img-src data: https: http:;'));
+
   const allowed = sanitizeEmailHtml('<img src="https://cdn.example/banner.png" />', {
     blockExternalImages: false,
   });
@@ -50,6 +64,22 @@ test('parseRecipientTokens splits comma/semicolon lists and reports invalid addr
   const parsed = parseRecipientTokens('Alice <alice@bansify.com>; bob@example.org, bad-token');
   assert.deepEqual(parsed.valid, ['alice@bansify.com', 'bob@example.org']);
   assert.deepEqual(parsed.invalid, ['bad-token']);
+
+  const pastedAngleList = parseRecipientTokens('Alice <alice@example.org> Bob <bob@example.org>');
+  assert.deepEqual(pastedAngleList.valid, ['alice@example.org', 'bob@example.org']);
+  assert.deepEqual(pastedAngleList.invalid, []);
+
+  const sentReply = buildReplyRecipients(
+    {
+      folder: 'sent',
+      senderEmail: 'me@bansify.com',
+      toRecipients: ['friend@example.org'],
+      ccRecipients: ['colleague@example.org'],
+    },
+    'me@bansify.com',
+    false
+  );
+  assert.deepEqual(sentReply.to, ['friend@example.org']);
 });
 
 test('mailbox detail cache enforces LRU cap without unbounded growth', () => {

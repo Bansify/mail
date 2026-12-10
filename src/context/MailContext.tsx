@@ -101,15 +101,20 @@ export const MailProvider: React.FC<{
 
   const [toast, setToast] = useState<ToastInfo | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefsEpochRef = useRef(0);
 
-  const showToast = useCallback((message: string, action?: { label: string; onClick: () => void }) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToast({ id, message, actionLabel: action?.label, onAction: action?.onClick });
-    toastTimerRef.current = setTimeout(() => {
-      setToast((cur) => (cur?.id === id ? null : cur));
-    }, action ? 6500 : 4500);
-  }, []);
+  const showToast = useCallback(
+    (message: string, action?: { label: string; onClick: () => void; durationMs?: number }) => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToast({ id, message, actionLabel: action?.label, onAction: action?.onClick });
+      const timeout = action?.durationMs ?? (action ? 6500 : 4500);
+      toastTimerRef.current = setTimeout(() => {
+        setToast((cur) => (cur?.id === id ? null : cur));
+      }, timeout);
+    },
+    []
+  );
 
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -118,10 +123,11 @@ export const MailProvider: React.FC<{
 
   useEffect(() => {
     let cancelled = false;
+    const startEpoch = prefsEpochRef.current;
     mailApi
       .getPreferences()
       .then((prefs) => {
-        if (!cancelled && prefs) {
+        if (!cancelled && prefs && prefsEpochRef.current === startEpoch) {
           setUserPreferences({
             ...DEFAULT_PREFERENCES,
             ...prefs,
@@ -137,6 +143,7 @@ export const MailProvider: React.FC<{
 
   const updateUserPreferences = useCallback(
     async (patch: Partial<MailUserPreferences>): Promise<boolean> => {
+      prefsEpochRef.current += 1;
       const prev = userPreferences;
       const optimistic = { ...prev, ...patch };
       setUserPreferences(optimistic);
@@ -197,9 +204,11 @@ export const MailProvider: React.FC<{
 
   const prepareForAccountSwitch = useCallback(async () => {
     if (!compose.composeState.isOpen) return;
-    await compose.flushDraftNow(compose.composeState.data);
-    compose.closeCompose();
-    showToast('Draft saved');
+    const saved = await compose.flushDraftNow(compose.composeState.data);
+    if (saved) {
+      compose.closeCompose();
+      showToast('Draft saved');
+    }
   }, [compose, showToast]);
 
   const accounts = useAccountsSwitcher({
@@ -274,6 +283,9 @@ export const MailProvider: React.FC<{
 
   const filteredEmails = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
+    const fromQ = searchFilter.from.toLowerCase().trim();
+    const toQ = searchFilter.to.toLowerCase().trim();
+    const subjectQ = searchFilter.subject.toLowerCase().trim();
     const f = searchFilter;
     return mailbox.emails.filter((email) => {
       if (q) {
@@ -282,12 +294,25 @@ export const MailProvider: React.FC<{
           email.senderEmail.toLowerCase().includes(q) ||
           email.subject.toLowerCase().includes(q) ||
           email.snippet.toLowerCase().includes(q) ||
-          email.toRecipients.some((r) => r.toLowerCase().includes(q));
+          email.toRecipients.some((r) => r.toLowerCase().includes(q)) ||
+          email.ccRecipients.some((r) => r.toLowerCase().includes(q));
         if (!hit) return false;
       }
-      if (f.from && !email.senderEmail.toLowerCase().includes(f.from.toLowerCase())) return false;
-      if (f.to && !email.toRecipients.some((r) => r.toLowerCase().includes(f.to.toLowerCase()))) return false;
-      if (f.subject && !email.subject.toLowerCase().includes(f.subject.toLowerCase())) return false;
+      if (
+        fromQ &&
+        !email.senderEmail.toLowerCase().includes(fromQ) &&
+        !email.senderName.toLowerCase().includes(fromQ)
+      ) {
+        return false;
+      }
+      if (
+        toQ &&
+        !email.toRecipients.some((r) => r.toLowerCase().includes(toQ)) &&
+        !email.ccRecipients.some((r) => r.toLowerCase().includes(toQ))
+      ) {
+        return false;
+      }
+      if (subjectQ && !email.subject.toLowerCase().includes(subjectQ)) return false;
       if (f.hasAttachment && email.attachments.length === 0) return false;
       if (f.unreadOnly && email.isRead) return false;
       if (f.starredOnly && !email.isStarred) return false;
