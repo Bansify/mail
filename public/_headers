@@ -3,7 +3,10 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.bansify.com https://*.bansify.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; frame-src 'self' https://*.bansify.com blob:; object-src 'none'; connect-src 'self' https://*.bansify.com https://accounts.bansify.com https://api.bansify.com; base-uri 'self'; frame-ancestors 'self' https://*.bansify.com; form-action 'self' https://accounts.bansify.com
 
 /index.html
   Cache-Control: public, max-age=0, must-revalidate

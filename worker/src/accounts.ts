@@ -214,10 +214,13 @@ export async function switchAccount(
   }
   // 409: that slot's session is gone (or was revoked in another tab). Pass it
   // through so the UI can offer "sign in again" for that one account.
+  const index =
+    typeof target.authuser === 'number'
+      ? target.authuser
+      : target.id && /^[a-f]$/.test(target.id)
+        ? target.id.charCodeAt(0) - 97
+        : null;
   if (upstream.status === 409) {
-    // Give the UI the exact re-auth link for that slot, so it can send the user
-    // straight to Accounts instead of guessing.
-    const index = typeof target.authuser === 'number' ? target.authuser : null;
     throw new HttpError(
       409,
       'account_not_signed_in',
@@ -298,7 +301,7 @@ export async function signOutAccount(
 export function addAccountUrl(config: Config, session: Session, nextIndex?: number): string {
   const index =
     typeof nextIndex === 'number' && nextIndex >= 0
-      ? nextIndex
+      ? Math.min(nextIndex, 5)
       : Math.min(session.accounts.length, 5);
   const next = `${config.mailUrl}/u/${index}/`;
   const qs = new URLSearchParams({ add: '1', login: '1', authuser: String(index), next });

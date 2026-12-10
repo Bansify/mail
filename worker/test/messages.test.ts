@@ -131,7 +131,7 @@ test('a message from another mailbox is a 404', async () => {
 
 test('bad folder and bad id are rejected before the database is touched', async () => {
   h.stub = fullStub;
-  const bad = await worker.fetch(authed('/api/mail/messages?folder=spam'), h.env);
+  const bad = await worker.fetch(authed('/api/mail/messages?folder=unknown_folder'), h.env);
   assert.equal(bad.status, 400);
   const badId = await worker.fetch(authed('/api/mail/messages/not-a-uuid'), h.env);
   assert.equal(badId.status, 400);

@@ -28,6 +28,8 @@ export function json(body: unknown, status = 200, headers: Record<string, string
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'",
+      'strict-transport-security': 'max-age=31536000; includeSubDomains',
       ...headers,
     },
   });
@@ -63,7 +65,8 @@ export function corsHeaders(origin: string | null, config: Config): Record<strin
 
 /** Writes must come from our own origin when using cookies (CSRF guard). */
 export function assertSafeWrite(request: Request, config: Config): void {
-  if (request.headers.get('authorization')) return; // Bearer callers are not CSRF-able
+  const auth = request.headers.get('authorization') || '';
+  if (/^bearer\s+\S+/i.test(auth)) return; // Only true Bearer tokens bypass browser CSRF
   const origin = request.headers.get('origin');
   if (!origin || !config.allowedOrigins.includes(origin)) {
     throw new HttpError(403, 'bad_origin', 'Write request from an unknown origin.');
@@ -73,6 +76,23 @@ export function assertSafeWrite(request: Request, config: Config): void {
   if (!type.toLowerCase().startsWith('application/json')) {
     throw new HttpError(415, 'unsupported_media_type', 'Send JSON with content-type application/json.');
   }
+}
+
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+/** Bounded fixed-window per-isolate rate limiter for sensitive API routes. */
+export function checkRateLimit(key: string, maxHits: number, windowMs: number): void {
+  const now = Date.now();
+  if (rateBuckets.size > 5000) rateBuckets.clear();
+  const entry = rateBuckets.get(key);
+  if (!entry || entry.resetAt <= now) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return;
+  }
+  if (entry.count >= maxHits) {
+    throw new HttpError(429, 'rate_limited', 'Too many requests. Please wait a moment and try again.');
+  }
+  entry.count += 1;
 }
 
 /** Reads a JSON body with a size cap so one request cannot exhaust memory. */

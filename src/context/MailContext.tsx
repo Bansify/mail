@@ -1,16 +1,10 @@
 // =============================================================================
-// The mail store: one provider, composed from small hooks.
-//
-//   useMailbox           folder list, caches, opened message, actions
-//   useCompose           compose window, send, draft autosave
-//   useMailboxSettings   storage + retention
-//   useAccountsSwitcher  the Google-style account list
-//   (this file)          theme, toast, view state, search, the context value
+// The mail store: one provider, composed from modular hooks.
 // =============================================================================
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import type { EmailFolder, UserProfile } from '../types/email';
-import type { AccountSummary, SessionUser } from '../services/mailApi';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { EmailFolder, MailUserPreferences, UserProfile } from '../types/email';
+import { mailApi, type AccountSummary, type SessionUser } from '../services/mailApi';
 import { errorText, initials, toComposeData, toEmailMessage } from './mailHelpers';
 import {
   EMPTY_FILTER,
@@ -23,6 +17,15 @@ import { useMailbox } from './useMailbox';
 import { useCompose } from './useCompose';
 import { useMailboxSettings } from './useMailboxSettings';
 import { useAccountsSwitcher } from './useAccountsSwitcher';
+import { extractEmailAddress } from '../lib/sanitizeHtml';
+
+const DEFAULT_PREFERENCES: MailUserPreferences = {
+  signature: '',
+  blockExternalImages: true,
+  splitView: 'none',
+  blockedSenders: [],
+  undoSendSeconds: 5,
+};
 
 export const MailProvider: React.FC<{
   user: SessionUser;
@@ -61,11 +64,10 @@ export const MailProvider: React.FC<{
     if (quotaFromMeta !== null) setSendRemainingToday(quotaFromMeta);
   }, [quotaFromMeta]);
 
-  // ----- UI state ------------------------------------------------------------
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-  const [splitView, setSplitView] = useState<'none' | 'vertical' | 'horizontal'>('none');
-
+  const [isKeyboardHelpOpen, setIsKeyboardHelpOpen] = useState(false);
+  const [userPreferences, setUserPreferences] = useState<MailUserPreferences>(DEFAULT_PREFERENCES);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilter, setSearchFilter] = useState<SearchFilterOptions>(EMPTY_FILTER);
   const [isSearchFilterOpen, setIsSearchFilterOpen] = useState(false);
@@ -78,22 +80,18 @@ export const MailProvider: React.FC<{
         return 'dark';
       }
     } catch {
-      // fallback
+      // ignore storage errors
     }
     return 'light';
   });
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    root.classList.toggle('dark', theme === 'dark');
     try {
       localStorage.setItem('bansify_mail_theme', theme);
     } catch {
-      // ignore
+      // ignore storage errors
     }
   }, [theme]);
 
@@ -101,20 +99,78 @@ export const MailProvider: React.FC<{
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
 
-  // Toast
   const [toast, setToast] = useState<ToastInfo | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefsEpochRef = useRef(0);
 
-  const showToast = useCallback((message: string) => {
-    const id = Date.now().toString();
-    setToast({ id, message });
-    setTimeout(() => {
-      setToast((cur) => (cur?.id === id ? null : cur));
-    }, 4500);
+  const showToast = useCallback(
+    (message: string, action?: { label: string; onClick: () => void; durationMs?: number }) => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToast({ id, message, actionLabel: action?.label, onAction: action?.onClick });
+      const timeout = action?.durationMs ?? (action ? 6500 : 4500);
+      toastTimerRef.current = setTimeout(() => {
+        setToast((cur) => (cur?.id === id ? null : cur));
+      }, timeout);
+    },
+    []
+  );
+
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(null);
   }, []);
 
-  const dismissToast = useCallback(() => setToast(null), []);
+  useEffect(() => {
+    let cancelled = false;
+    const startEpoch = prefsEpochRef.current;
+    mailApi
+      .getPreferences()
+      .then((prefs) => {
+        if (!cancelled && prefs && prefsEpochRef.current === startEpoch) {
+          setUserPreferences({
+            ...DEFAULT_PREFERENCES,
+            ...prefs,
+            blockedSenders: Array.isArray(prefs.blockedSenders) ? prefs.blockedSenders : [],
+          });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [authuser, activeId]);
 
-  // ----- The composed stores ------------------------------------------------
+  const updateUserPreferences = useCallback(
+    async (patch: Partial<MailUserPreferences>): Promise<boolean> => {
+      prefsEpochRef.current += 1;
+      const prev = userPreferences;
+      const optimistic = { ...prev, ...patch };
+      setUserPreferences(optimistic);
+      try {
+        const saved = await mailApi.updatePreferences(patch);
+        setUserPreferences({
+          ...DEFAULT_PREFERENCES,
+          ...saved,
+          blockedSenders: Array.isArray(saved?.blockedSenders) ? saved.blockedSenders : prev.blockedSenders,
+        });
+        return true;
+      } catch (err) {
+        setUserPreferences(prev);
+        showToast(errorText(err));
+        return false;
+      }
+    },
+    [userPreferences, showToast]
+  );
+
+  const setSplitView = useCallback(
+    (mode: 'none' | 'vertical' | 'horizontal') => {
+      void updateUserPreferences({ splitView: mode });
+    },
+    [updateUserPreferences]
+  );
+
   const mailbox = useMailbox({ showToast, accountKey: activeId ?? `u${authuser}` });
 
   const compose = useCompose({
@@ -123,15 +179,15 @@ export const MailProvider: React.FC<{
     loadFolder: mailbox.loadFolder,
     invalidateFolders: mailbox.invalidateFolders,
     setSendRemainingToday,
+    defaultSignature: userPreferences.signature,
+    undoSendSeconds: userPreferences.undoSendSeconds,
   });
 
   const openDraft = useCallback(
     async (id: string) => {
       try {
         const detail = await mailbox.fetchAndCacheMessage(id);
-        if (detail) {
-          compose.openCompose(toComposeData(detail));
-        }
+        if (detail) compose.openCompose(toComposeData(detail));
       } catch (err) {
         showToast(errorText(err));
       }
@@ -148,10 +204,11 @@ export const MailProvider: React.FC<{
 
   const prepareForAccountSwitch = useCallback(async () => {
     if (!compose.composeState.isOpen) return;
-    compose.saveDraft(compose.composeState.data);
-    await compose.flushDrafts();
-    compose.closeCompose();
-    showToast('Draft saved');
+    const saved = await compose.flushDraftNow(compose.composeState.data);
+    if (saved) {
+      compose.closeCompose();
+      showToast('Draft saved');
+    }
   }, [compose, showToast]);
 
   const accounts = useAccountsSwitcher({
@@ -170,15 +227,54 @@ export const MailProvider: React.FC<{
     if (initialUnread) applyUnread(initialUnread);
   }, [initialUnread, applyUnread]);
 
-  // If the user opened Mail directly on #sent or #starred, the Inbox folder has
-  // not been fetched yet (`mailbox.unreadInboxCount === -1`). Fall back to the
-  // deferred session meta unread count so the Inbox badge is accurate everywhere.
-  const effectiveUnreadInboxCount = useMemo(() => {
-    if (mailbox.unreadInboxCount >= 0) return mailbox.unreadInboxCount;
-    return accounts.accountUnread[user.username] ?? 0;
-  }, [mailbox.unreadInboxCount, accounts.accountUnread, user.username]);
+  const blockSender = useCallback(
+    async (email: string) => {
+      const clean = extractEmailAddress(email);
+      if (!clean || userPreferences.blockedSenders.includes(clean)) return;
+      const nextList = [...userPreferences.blockedSenders, clean];
+      const ok = await updateUserPreferences({ blockedSenders: nextList });
+      if (ok) {
+        const idsToSpam = mailbox.emails
+          .filter((m) => extractEmailAddress(m.senderEmail) === clean && m.folder !== 'spam' && m.folder !== 'trash')
+          .map((m) => m.id);
+        if (idsToSpam.length > 0) mailbox.moveToSpam(idsToSpam);
+        showToast(`Blocked ${clean}`);
+      }
+    },
+    [userPreferences.blockedSenders, updateUserPreferences, mailbox, showToast]
+  );
 
-  // ----- Search & quick filters ---------------------------------------------
+  const unblockSender = useCallback(
+    async (email: string) => {
+      const clean = extractEmailAddress(email);
+      const nextList = userPreferences.blockedSenders.filter((s) => s !== clean);
+      const ok = await updateUserPreferences({ blockedSenders: nextList });
+      if (ok) showToast(`Unblocked ${clean}`);
+    },
+    [userPreferences.blockedSenders, updateUserPreferences, showToast]
+  );
+
+  const effectiveUnreadInboxCount = useMemo(() => {
+    if (mailbox.unreadInboxCount >= 0 && !mailbox.hasMore) return mailbox.unreadInboxCount;
+    return accounts.accountUnread[user.username] ?? (mailbox.unreadInboxCount >= 0 ? mailbox.unreadInboxCount : 0);
+  }, [mailbox.unreadInboxCount, mailbox.hasMore, accounts.accountUnread, user.username]);
+
+  const syncedAccountUnread = useMemo(() => {
+    if (mailbox.unreadInboxCount >= 0 && !mailbox.hasMore) {
+      return { ...accounts.accountUnread, [user.username]: mailbox.unreadInboxCount };
+    }
+    return accounts.accountUnread;
+  }, [accounts.accountUnread, mailbox.unreadInboxCount, mailbox.hasMore, user.username]);
+
+  // Debounced server search whenever search text or structured criteria change.
+  const runServerSearch = mailbox.runServerSearch;
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void runServerSearch(searchQuery, searchFilter);
+    }, 240);
+    return () => clearTimeout(timer);
+  }, [searchQuery, searchFilter, runServerSearch]);
+
   const resetSearch = useCallback(() => {
     setSearchQuery('');
     setSearchFilter(EMPTY_FILTER);
@@ -187,6 +283,9 @@ export const MailProvider: React.FC<{
 
   const filteredEmails = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
+    const fromQ = searchFilter.from.toLowerCase().trim();
+    const toQ = searchFilter.to.toLowerCase().trim();
+    const subjectQ = searchFilter.subject.toLowerCase().trim();
     const f = searchFilter;
     return mailbox.emails.filter((email) => {
       if (q) {
@@ -195,18 +294,50 @@ export const MailProvider: React.FC<{
           email.senderEmail.toLowerCase().includes(q) ||
           email.subject.toLowerCase().includes(q) ||
           email.snippet.toLowerCase().includes(q) ||
-          email.toRecipients.some((r) => r.toLowerCase().includes(q));
+          email.toRecipients.some((r) => r.toLowerCase().includes(q)) ||
+          email.ccRecipients.some((r) => r.toLowerCase().includes(q));
         if (!hit) return false;
       }
-      if (f.from && !email.senderEmail.toLowerCase().includes(f.from.toLowerCase())) return false;
-      if (f.to && !email.toRecipients.some((r) => r.toLowerCase().includes(f.to.toLowerCase()))) return false;
-      if (f.subject && !email.subject.toLowerCase().includes(f.subject.toLowerCase())) return false;
+      if (
+        fromQ &&
+        !email.senderEmail.toLowerCase().includes(fromQ) &&
+        !email.senderName.toLowerCase().includes(fromQ)
+      ) {
+        return false;
+      }
+      if (
+        toQ &&
+        !email.toRecipients.some((r) => r.toLowerCase().includes(toQ)) &&
+        !email.ccRecipients.some((r) => r.toLowerCase().includes(toQ))
+      ) {
+        return false;
+      }
+      if (subjectQ && !email.subject.toLowerCase().includes(subjectQ)) return false;
       if (f.hasAttachment && email.attachments.length === 0) return false;
       if (f.unreadOnly && email.isRead) return false;
       if (f.starredOnly && !email.isStarred) return false;
       return true;
     });
   }, [mailbox.emails, searchQuery, searchFilter]);
+
+  const selectedIndex = useMemo(
+    () => (mailbox.selectedEmailId ? filteredEmails.findIndex((e) => e.id === mailbox.selectedEmailId) : -1),
+    [filteredEmails, mailbox.selectedEmailId]
+  );
+  const canStepPrev = selectedIndex > 0;
+  const canStepNext = selectedIndex >= 0 && selectedIndex < filteredEmails.length - 1;
+
+  const stepSelectedEmail = useCallback(
+    (delta: -1 | 1) => {
+      if (filteredEmails.length === 0) return;
+      const curIdx = mailbox.selectedEmailId
+        ? filteredEmails.findIndex((e) => e.id === mailbox.selectedEmailId)
+        : -1;
+      const nextIdx = curIdx === -1 ? 0 : Math.min(Math.max(curIdx + delta, 0), filteredEmails.length - 1);
+      mailbox.setSelectedEmailId(filteredEmails[nextIdx]?.id ?? null);
+    },
+    [filteredEmails, mailbox]
+  );
 
   const currentUser: UserProfile = useMemo(
     () => ({
@@ -243,6 +374,9 @@ export const MailProvider: React.FC<{
     setSelectedEmailId: mailbox.setSelectedEmailId,
     selectedEmail: mailbox.selectedEmail,
     isLoadingSelected: mailbox.isLoadingSelected,
+    stepSelectedEmail,
+    canStepPrev,
+    canStepNext,
     selectedIds: mailbox.selectedIds,
     toggleSelectId: mailbox.toggleSelectId,
     selectAllIds: mailbox.selectAllIds,
@@ -250,12 +384,20 @@ export const MailProvider: React.FC<{
     toggleStar: mailbox.toggleStar,
     markAsRead: mailbox.markAsRead,
     deleteEmails: mailbox.deleteEmails,
+    requestDeleteEmails: mailbox.requestDeleteEmails,
+    requestEmptyTrash: mailbox.requestEmptyTrash,
+    pendingDeleteConfirm: mailbox.pendingDeleteConfirm,
+    confirmPendingDelete: mailbox.confirmPendingDelete,
+    cancelPendingDelete: mailbox.cancelPendingDelete,
     archiveEmails: mailbox.archiveEmails,
+    moveToSpam: mailbox.moveToSpam,
+    markNotSpam: mailbox.markNotSpam,
     restoreEmails: mailbox.restoreEmails,
     emptyTrash: mailbox.emptyTrash,
     openDraft,
     sendEmail: compose.sendEmail,
     saveDraft: compose.saveDraft,
+    flushDraftNow: compose.flushDraftNow,
     composeState: compose.composeState,
     openCompose: compose.openCompose,
     closeCompose: compose.closeCompose,
@@ -269,15 +411,21 @@ export const MailProvider: React.FC<{
     setIsMobileNavOpen,
     isSettingsModalOpen,
     setIsSettingsModalOpen,
+    isKeyboardHelpOpen,
+    setIsKeyboardHelpOpen,
     isSearchFilterOpen,
     setIsSearchFilterOpen,
-    splitView,
+    splitView: userPreferences.splitView,
     setSplitView,
     mailboxSettings: settings.mailboxSettings,
     isLoadingSettings: settings.isLoadingSettings,
     settingsError: settings.settingsError,
     refreshSettings: settings.refreshSettings,
     saveRetentionLimit: settings.saveRetentionLimit,
+    userPreferences,
+    updateUserPreferences,
+    blockSender,
+    unblockSender,
     currentUser,
     sendRemainingToday,
     dailySendLimit,
@@ -288,7 +436,7 @@ export const MailProvider: React.FC<{
     accountsWebOrigin,
     accounts: accounts.accounts,
     activeAccountId: accounts.activeAccountId,
-    accountUnread: accounts.accountUnread,
+    accountUnread: syncedAccountUnread,
     accountsUnsupported: accounts.accountsUnsupported,
     isLoadingAccounts: accounts.isLoadingAccounts,
     switchingAccountId: accounts.switchingAccountId,

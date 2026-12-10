@@ -49,6 +49,15 @@ export function toEmailMessage(m: ApiMessage): EmailMessage {
     isDraft: m.folder === 'drafts',
     folder: m.folder,
     attachments: m.attachments.map((a) => ({ name: a.name, size: formatBytes(a.size), type: a.type })),
+    messageId: m.messageId ?? null,
+    threadId: m.threadId ?? null,
+    inReplyTo: m.inReplyTo ?? null,
+    references: m.references ?? null,
+    replyTo: m.replyTo ?? null,
+    authStatus: m.authStatus ?? 'unknown',
+    isSpam: Boolean(m.isSpam || m.folder === 'spam'),
+    labels: m.labels ?? [],
+    updatedAt: m.updatedAt ?? null,
   };
 }
 
@@ -60,6 +69,10 @@ export function toComposeData(m: EmailMessage): ComposeData {
     bcc: m.bccRecipients,
     subject: m.subject,
     body: m.bodyText,
+    bodyHtml: m.bodyHtml || null,
+    inReplyTo: m.inReplyTo ?? null,
+    references: m.references ?? null,
+    threadId: m.threadId ?? null,
   };
 }
 

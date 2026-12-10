@@ -141,12 +141,19 @@ async function enforceQuota(db: Db, username: string, quotaBytes: number): Promi
       // A little headroom so we do not need a second round for one big mail.
       if (freed >= excess) break;
     }
-    const placeholders = ids.map(() => '?').join(',');
-    removed += await db.runCount(
-      `DELETE FROM mail_messages WHERE to_username = ? AND id IN (${placeholders})`,
-      username,
-      ...ids
-    );
+    for (let start = 0; start < ids.length; start += 99) {
+      const chunk = ids.slice(start, start + 99);
+      const placeholders = chunk.map(() => '?').join(',');
+      removed += await db.runCount(
+        `DELETE FROM mail_messages
+          WHERE to_username = ?
+            AND is_starred = 0
+            AND folder != 'drafts'
+            AND id IN (${placeholders})`,
+        username,
+        ...chunk
+      );
+    }
   }
   return removed;
 }
@@ -159,11 +166,18 @@ async function enforceQuota(db: Db, username: string, quotaBytes: number): Promi
 export async function enforceRetention(db: Db, username: string): Promise<RetentionResult> {
   const settings = await getSettings(db, username);
 
-  // Rule A: 30-day trash purge.
+  // Rule A: 30-day trash/spam purge using when the item entered Trash (falling
+  // back to received_at only for legacy rows without a mail_meta timestamp).
   const cutoff = new Date(Date.now() - TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const trashPurged = await db.runCount(
     `DELETE FROM mail_messages
-      WHERE to_username = ? AND folder = 'trash' AND is_starred = 0 AND received_at < ?`,
+      WHERE to_username = ?
+        AND folder = 'trash'
+        AND is_starred = 0
+        AND COALESCE(
+          (SELECT trashed_at FROM mail_meta WHERE message_id = mail_messages.id),
+          received_at
+        ) < ?`,
     username,
     cutoff
   );
@@ -171,27 +185,33 @@ export async function enforceRetention(db: Db, username: string): Promise<Retent
   let trimmed = 0;
 
   if (settings.retentionLimit > 0) {
-    // Rule C: count cap. Trash is handled by Rule A; drafts/starred are immune.
+    // Rule C: count cap. Trash, drafts, archive, and starred rows are exempt.
     trimmed = await db.runCount(
       `DELETE FROM mail_messages
         WHERE to_username = ?1
           AND is_starred = 0
-          AND folder NOT IN ('drafts', 'trash')
+          AND folder NOT IN ('drafts', 'trash', 'archive')
           AND id NOT IN (
             SELECT id FROM mail_messages
              WHERE to_username = ?1
                AND is_starred = 0
-               AND folder NOT IN ('drafts', 'trash')
+               AND folder NOT IN ('drafts', 'trash', 'archive')
              ORDER BY received_at DESC, id DESC
              LIMIT ?2
           )`,
       username,
       settings.retentionLimit
     );
-  } else {
-    // Rule D: "Store All" still respects the fair-use quota.
-    trimmed = await enforceQuota(db, username, settings.quotaBytes);
   }
+
+  // Rule D: enforce fair-use storage quota across all retention limits.
+  trimmed += await enforceQuota(db, username, settings.quotaBytes);
+
+  await db.run(
+    'DELETE FROM mail_meta WHERE to_username = ? AND message_id NOT IN (SELECT id FROM mail_messages WHERE to_username = ?)',
+    username,
+    username
+  );
 
   return { trashPurged, trimmed };
 }

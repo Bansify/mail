@@ -6,6 +6,8 @@ import { EmailList } from './components/EmailList';
 import { EmailDetail } from './components/EmailDetail';
 import { Toast } from './components/Toast';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
+import { KeyboardHelpModal } from './components/KeyboardHelpModal';
 import { useSession } from './hooks/useSession';
 import { useSessionMeta } from './hooks/useSessionMeta';
 import { UNKNOWN_LIMITS } from './services/mailApi';
@@ -25,16 +27,24 @@ const MainLayout: React.FC = () => {
   const {
     selectedEmailId,
     setSelectedEmailId,
+    stepSelectedEmail,
     splitView,
     openCompose,
-    deleteEmails,
+    requestDeleteEmails,
     archiveEmails,
     markAsRead,
     toggleStar,
     selectedIds,
+    clearSelection,
     composeState,
     unreadInboxCount,
     isSettingsModalOpen,
+    setIsSettingsModalOpen,
+    isSearchFilterOpen,
+    setIsSearchFilterOpen,
+    isKeyboardHelpOpen,
+    setIsKeyboardHelpOpen,
+    refreshEmails,
     currentFolder,
     setCurrentFolder,
   } = useMail();
@@ -76,23 +86,47 @@ const MainLayout: React.FC = () => {
     document.title = unreadInboxCount > 0 ? `(${unreadInboxCount}) Bansify Mail` : 'Bansify Mail';
   }, [unreadInboxCount]);
 
-  // Keyboard shortcuts: 'c' compose, 'e' archive, '#' move to Trash,
-  // 's' star, 'u' mark unread, Esc close, '/' focus search.
+  // Keyboard shortcuts: 'c' compose, 'j'/'k' next/prev, 'e' archive, '#' trash,
+  // 's' star, 'u' unread, '?' help, Esc close, '/' focus visible search.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable ||
-        composeState.isOpen ||
-        isSettingsModalOpen
-      ) {
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
         return;
       }
+      if (e.key === 'Escape') {
+        if (isKeyboardHelpOpen) {
+          setIsKeyboardHelpOpen(false);
+          return;
+        }
+        if (isSearchFilterOpen) {
+          setIsSearchFilterOpen(false);
+          return;
+        }
+        if (isSettingsModalOpen) {
+          setIsSettingsModalOpen(false);
+          return;
+        }
+        if (selectedIds.length > 0) {
+          clearSelection();
+          return;
+        }
+        if (selectedEmailId && !composeState.isOpen) setSelectedEmailId(null);
+        return;
+      }
+      if (composeState.isOpen || isSettingsModalOpen) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      if (e.key === 'c' || e.key === 'C') {
+      if (e.key === '?') {
+        e.preventDefault();
+        setIsKeyboardHelpOpen(!isKeyboardHelpOpen);
+      } else if (e.key === 'j' || e.key === 'J') {
+        e.preventDefault();
+        stepSelectedEmail(1);
+      } else if (e.key === 'k' || e.key === 'K') {
+        e.preventDefault();
+        stepSelectedEmail(-1);
+      } else if (e.key === 'c' || e.key === 'C') {
         e.preventDefault();
         openCompose();
       } else if (e.key === 'e' || e.key === 'E') {
@@ -108,15 +142,18 @@ const MainLayout: React.FC = () => {
       } else if (e.key === '#') {
         if (selectedEmailId) {
           e.preventDefault();
-          deleteEmails([selectedEmailId]);
+          requestDeleteEmails([selectedEmailId]);
         } else if (selectedIds.length > 0) {
           e.preventDefault();
-          deleteEmails(selectedIds);
+          requestDeleteEmails(selectedIds);
         }
       } else if (e.key === 's' || e.key === 'S') {
         if (selectedEmailId) {
           e.preventDefault();
           toggleStar(selectedEmailId);
+        } else if (selectedIds.length > 0) {
+          e.preventDefault();
+          for (const id of selectedIds) toggleStar(id);
         }
       } else if (e.key === 'u' || e.key === 'U') {
         if (selectedEmailId) {
@@ -127,10 +164,14 @@ const MainLayout: React.FC = () => {
           e.preventDefault();
           markAsRead(selectedIds, false);
         }
-      } else if (e.key === 'Escape') {
-        if (selectedEmailId) setSelectedEmailId(null);
       } else if (e.key === '/') {
-        const search = document.querySelector<HTMLInputElement>('input[type="search"], input[placeholder*="Search"]');
+        const candidates = Array.from(
+          document.querySelectorAll<HTMLInputElement>('input[type="search"], input[placeholder*="Search"]')
+        );
+        const search =
+          candidates.find((el) => el.offsetParent !== null) ??
+          document.querySelector<HTMLInputElement>('#desktop-mail-search') ??
+          candidates[0];
         if (search) {
           e.preventDefault();
           search.focus();
@@ -145,13 +186,20 @@ const MainLayout: React.FC = () => {
     selectedIds,
     composeState.isOpen,
     isSettingsModalOpen,
+    isSearchFilterOpen,
+    isKeyboardHelpOpen,
     currentFolder,
     openCompose,
-    deleteEmails,
+    requestDeleteEmails,
     archiveEmails,
     markAsRead,
     toggleStar,
+    stepSelectedEmail,
+    clearSelection,
     setSelectedEmailId,
+    setIsSettingsModalOpen,
+    setIsSearchFilterOpen,
+    setIsKeyboardHelpOpen,
   ]);
 
   return (
@@ -179,6 +227,24 @@ const MainLayout: React.FC = () => {
               )}
             </div>
           </div>
+        ) : splitView === 'horizontal' ? (
+          <div className="flex h-full w-full min-h-0 flex-col flex-1 overflow-hidden">
+            <div className="h-[44%] w-full min-h-0 overflow-hidden border-b border-light-outline-variant/50 dark:border-dark-outline-variant/40">
+              <EmailList />
+            </div>
+            <div className="flex-1 w-full min-h-0 overflow-hidden">
+              {selectedEmailId ? (
+                <EmailDetail />
+              ) : (
+                <div className="flex h-full select-none flex-col items-center justify-center gap-2 p-6 text-center text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <p className="text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
+                    Select an email to read
+                  </p>
+                  <p className="text-xs">The reading pane stays open below.</p>
+                </div>
+              )}
+            </div>
+          </div>
         ) : (
           <div className="h-full min-w-0 flex-1 overflow-hidden">
             {selectedEmailId ? <EmailDetail /> : <EmailList />}
@@ -188,8 +254,10 @@ const MainLayout: React.FC = () => {
 
       <Suspense fallback={null}>{composeState.isOpen && <ComposeModal />}</Suspense>
 
+      <ConfirmDeleteModal />
+      <KeyboardHelpModal />
       <Toast />
-      <OfflineIndicator />
+      <OfflineIndicator onReconnect={refreshEmails} />
     </>
   );
 };

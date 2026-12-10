@@ -7,22 +7,46 @@
 
 import { type Db, type DbParam, compressBodies, storedSize } from './db';
 import { HttpError } from './http';
-import { type StoredFolder, type AttachmentMeta, type MailRow, type MessageDto, MAX_BODY_CHARS, MAX_STORED_HTML_CHARS, parseId, cleanRecipients, cleanSubject, cleanBody, checkRecipientCount, textToHtml, makeSnippet, toDto, toDetailDto, DETAIL_COLUMNS } from './mail-types';
+import {
+  type StoredFolder,
+  type AttachmentMeta,
+  type MailRow,
+  type MessageDto,
+  MAX_BODY_CHARS,
+  MAX_STORED_HTML_CHARS,
+  parseId,
+  cleanRecipients,
+  cleanSubject,
+  cleanBody,
+  checkRecipientCount,
+  textToHtml,
+  makeSnippet,
+  toDto,
+  toDetailDto,
+  DETAIL_COLUMNS,
+} from './mail-types';
+import {
+  cleanMessageId,
+  deleteMetaForIds,
+  resolveThreadId,
+  stripHtmlTagsToText,
+  upsertMailMeta,
+  type AuthStatus,
+} from './mail-meta';
+import { getSettings, usedBytes } from './retention';
 
 export interface PatchInput {
   isRead?: boolean;
   isStarred?: boolean;
   moveToTrash?: boolean;
   moveToArchive?: boolean;
-  /**
-   * Undo/restore: put a message back in the Inbox. `folder` is the explicit
-   * spelling of the same thing, for clients that prefer one field.
-   */
   moveToInbox?: boolean;
+  moveToSpam?: boolean;
+  labels?: string[];
 }
 
-/** Fields the web client has always sent, plus the restore forms. */
-const PATCH_FIELDS = ['isRead', 'isStarred', 'moveToTrash', 'moveToInbox', 'moveToArchive', 'folder'];
+/** Fields the web client has always sent, plus restore/spam/label controls. */
+const PATCH_FIELDS = ['isRead', 'isStarred', 'moveToTrash', 'moveToInbox', 'moveToArchive', 'moveToSpam', 'folder', 'labels'];
 
 export function parsePatch(body: unknown): PatchInput {
   if (!body || typeof body !== 'object') throw new HttpError(400, 'bad_body', 'Body must be an object.');
@@ -53,20 +77,43 @@ export function parsePatch(body: unknown): PatchInput {
     if (b.moveToArchive !== true) throw new HttpError(400, 'bad_field', 'moveToArchive can only be true.');
     out.moveToArchive = true;
   }
-  // `folder` is the same intent in one field. Only the three real targets exist:
-  // a message cannot be patched straight into Sent or Drafts.
+  if (b.moveToSpam !== undefined) {
+    if (b.moveToSpam !== true) throw new HttpError(400, 'bad_field', 'moveToSpam can only be true.');
+    out.moveToSpam = true;
+  }
   if (b.folder !== undefined) {
     if (b.folder === 'inbox') out.moveToInbox = true;
     else if (b.folder === 'trash') out.moveToTrash = true;
     else if (b.folder === 'archive') out.moveToArchive = true;
-    else throw new HttpError(400, 'bad_folder', 'folder can only be "inbox", "archive" or "trash" here.');
+    else if (b.folder === 'spam') out.moveToSpam = true;
+    else throw new HttpError(400, 'bad_folder', 'folder can only be "inbox", "archive", "spam" or "trash" here.');
   }
-  const targets = [out.moveToTrash, out.moveToInbox, out.moveToArchive].filter(Boolean).length;
+  if (b.labels !== undefined) {
+    if (!Array.isArray(b.labels) || b.labels.some((l) => typeof l !== 'string')) {
+      throw new HttpError(400, 'bad_field', 'labels must be a list of strings.');
+    }
+    out.labels = Array.from(new Set(b.labels.map((l) => l.trim().slice(0, 32)).filter(Boolean))).slice(0, 10);
+  }
+  const targets = [out.moveToTrash, out.moveToInbox, out.moveToArchive, out.moveToSpam].filter(Boolean).length;
   if (targets > 1) {
     throw new HttpError(400, 'bad_field', 'A message can only move to one folder at a time.');
   }
   if (Object.keys(out).length === 0) throw new HttpError(400, 'empty_patch', 'Nothing to change.');
   return out;
+}
+
+async function selectJoinedRow(db: Db, username: string, id: string): Promise<MailRow> {
+  const row = await db.first<MailRow>(
+    `SELECT ${DETAIL_COLUMNS}
+       FROM mail_messages m
+       LEFT JOIN mail_meta mm ON mm.message_id = m.id
+      WHERE m.id = ? AND m.to_username = ?
+      LIMIT 1`,
+    id,
+    username
+  );
+  if (!row) throw new HttpError(404, 'not_found', 'Message not found.');
+  return row;
 }
 
 export async function patchMessage(db: Db, username: string, id: string, patch: PatchInput): Promise<MessageDto> {
@@ -80,21 +127,35 @@ export async function patchMessage(db: Db, username: string, id: string, patch: 
     sets.push('is_starred = ?');
     params.push(patch.isStarred ? 1 : 0);
   }
-  if (patch.moveToTrash) sets.push("folder = 'trash'");
+  if (patch.moveToTrash || patch.moveToSpam) sets.push("folder = 'trash'");
   if (patch.moveToInbox) sets.push("folder = 'inbox'");
   if (patch.moveToArchive) sets.push("folder = 'archive'");
 
-  const row = await db.first<MailRow>(
-    `UPDATE mail_messages SET ${sets.join(', ')} WHERE id = ? AND to_username = ? RETURNING ${DETAIL_COLUMNS}`,
-    ...params,
-    id,
-    username
-  );
-  if (!row) throw new HttpError(404, 'not_found', 'Message not found.');
-  return toDto(row);
+  if (sets.length > 0) {
+    const changes = await db.runCount(
+      `UPDATE mail_messages SET ${sets.join(', ')} WHERE id = ? AND to_username = ?`,
+      ...params,
+      id,
+      username
+    );
+    if (changes === 0) throw new HttpError(404, 'not_found', 'Message not found.');
+  } else {
+    await selectJoinedRow(db, username, id);
+  }
+
+  const nowIso = new Date().toISOString();
+  await upsertMailMeta(db, username, id, {
+    ...(patch.moveToTrash ? { trashedAt: nowIso, isSpam: false } : {}),
+    ...(patch.moveToSpam ? { trashedAt: nowIso, isSpam: true } : {}),
+    ...(patch.moveToInbox || patch.moveToArchive ? { clearTrashedAt: true, isSpam: false } : {}),
+    ...(patch.labels !== undefined ? { labels: patch.labels } : {}),
+    updatedAt: nowIso,
+  });
+
+  return toDto(await selectJoinedRow(db, username, id));
 }
 
-/** Permanent delete. Only allowed for items already in Trash (safety net). */
+/** Permanent delete. Only allowed for items already in Trash/Spam (safety net). */
 export async function deleteTrashed(db: Db, username: string, id: string): Promise<void> {
   const changes = await db.runCount(
     "DELETE FROM mail_messages WHERE id = ? AND to_username = ? AND folder = 'trash'",
@@ -102,6 +163,7 @@ export async function deleteTrashed(db: Db, username: string, id: string): Promi
     username
   );
   if (changes === 0) throw new HttpError(404, 'not_found', 'Message not found in Trash.');
+  await deleteMetaForIds(db, username, [id]);
 }
 
 export interface DraftInput {
@@ -111,6 +173,10 @@ export interface DraftInput {
   bcc: string[];
   subject: string;
   body: string;
+  bodyHtml?: string | null;
+  inReplyTo?: string | null;
+  references?: string | null;
+  threadId?: string | null;
 }
 
 export function parseDraft(body: unknown): DraftInput {
@@ -121,13 +187,19 @@ export function parseDraft(body: unknown): DraftInput {
   const cc = cleanRecipients(b.cc, 'cc');
   const bcc = cleanRecipients(b.bcc, 'bcc');
   checkRecipientCount(to, cc, bcc);
+  const bodyText = cleanBody(b.body);
+  const rawHtml = typeof b.bodyHtml === 'string' ? b.bodyHtml.slice(0, MAX_STORED_HTML_CHARS) : null;
   return {
     id,
     to,
     cc,
     bcc,
     subject: cleanSubject(b.subject),
-    body: cleanBody(b.body),
+    body: bodyText || (rawHtml ? stripHtmlTagsToText(rawHtml) : ''),
+    bodyHtml: rawHtml,
+    inReplyTo: cleanMessageId(typeof b.inReplyTo === 'string' ? b.inReplyTo : null),
+    references: cleanMessageId(typeof b.references === 'string' ? b.references : null),
+    threadId: cleanMessageId(typeof b.threadId === 'string' ? b.threadId : null),
   };
 }
 
@@ -157,7 +229,7 @@ export async function saveDraft(
   draft: DraftInput
 ): Promise<MessageDto> {
   const toEmail = draft.to.join(', ') || null;
-  const html = draft.body ? textToHtml(draft.body) : null;
+  const html = draft.bodyHtml ? draft.bodyHtml : draft.body ? textToHtml(draft.body) : null;
   const payload = await buildPayload(draft.body, html, {
     from: senderEmail,
     name: senderName,
@@ -167,13 +239,14 @@ export async function saveDraft(
     subject: draft.subject,
   });
 
+  const nowIso = new Date().toISOString();
+
   if (draft.id) {
-    const row = await db.first<MailRow>(
+    const changes = await db.runCount(
       `UPDATE mail_messages
           SET to_email = ?, cc_emails = ?, bcc_emails = ?, subject = ?, snippet = ?,
-              body_text = NULL, body_html = NULL, body_gzip = ?, size_bytes = ?
-        WHERE id = ? AND to_username = ? AND folder = 'drafts'
-        RETURNING ${DETAIL_COLUMNS}`,
+              body_text = NULL, body_html = NULL, body_gzip = ?, size_bytes = ?, received_at = ?
+        WHERE id = ? AND to_username = ? AND folder = 'drafts'`,
       toEmail,
       JSON.stringify(draft.cc),
       JSON.stringify(draft.bcc),
@@ -181,21 +254,33 @@ export async function saveDraft(
       payload.snippet,
       payload.bodyGzip,
       payload.sizeBytes,
+      nowIso,
       draft.id,
       username
     );
-    if (!row) throw new HttpError(404, 'not_found', 'Draft not found.');
-    return toDetailDto(row);
+    if (changes === 0) throw new HttpError(404, 'not_found', 'Draft not found.');
+    await upsertMailMeta(db, username, draft.id, {
+      inReplyTo: draft.inReplyTo ?? undefined,
+      references: draft.references ?? undefined,
+      threadId: draft.threadId ?? undefined,
+      updatedAt: nowIso,
+    });
+    return toDetailDto(await selectJoinedRow(db, username, draft.id));
+  }
+
+  const settings = await getSettings(db, username);
+  const currentUsed = await usedBytes(db, username);
+  if (currentUsed + payload.sizeBytes > settings.quotaBytes) {
+    throw new HttpError(507, 'quota_exceeded', 'Mailbox storage quota reached. Delete older emails or empty Trash.');
   }
 
   const id = crypto.randomUUID();
-  const row = await db.first<MailRow>(
+  await db.run(
     `INSERT INTO mail_messages
        (id, to_username, folder, from_email, from_name, to_email, cc_emails, bcc_emails,
         subject, snippet, body_text, body_html, body_gzip, size_bytes, attachments,
-        is_read, is_starred, provider_id)
-     VALUES (?, ?, 'drafts', ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, '[]', 1, 0, NULL)
-     RETURNING ${DETAIL_COLUMNS}`,
+        is_read, is_starred, provider_id, received_at)
+     VALUES (?, ?, 'drafts', ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, '[]', 1, 0, NULL, ?)`,
     id,
     username,
     senderEmail,
@@ -206,14 +291,26 @@ export async function saveDraft(
     draft.subject,
     payload.snippet,
     payload.bodyGzip,
-    payload.sizeBytes
+    payload.sizeBytes,
+    nowIso
   );
-  if (!row) throw new HttpError(503, 'db_error', 'Draft could not be saved.');
-  return toDetailDto(row);
+  const threadId = await resolveThreadId(db, username, {
+    inReplyTo: draft.inReplyTo,
+    references: draft.references,
+    explicitThreadId: draft.threadId,
+  });
+  await upsertMailMeta(db, username, id, {
+    threadId,
+    inReplyTo: draft.inReplyTo ?? null,
+    references: draft.references ?? null,
+    updatedAt: nowIso,
+  });
+  return toDetailDto(await selectJoinedRow(db, username, id));
 }
 
 export async function deleteDraft(db: Db, username: string, id: string): Promise<void> {
-  await db.runCount("DELETE FROM mail_messages WHERE id = ? AND to_username = ? AND folder = 'drafts'", id, username);
+  const deleted = await db.runCount("DELETE FROM mail_messages WHERE id = ? AND to_username = ? AND folder = 'drafts'", id, username);
+  if (deleted > 0) await deleteMetaForIds(db, username, [id]);
 }
 
 export interface NewMessageInput {
@@ -234,6 +331,13 @@ export interface NewMessageInput {
   isStarred?: boolean;
   providerId: string | null;
   receivedAt?: string;
+  inReplyTo?: string | null;
+  references?: string | null;
+  threadId?: string | null;
+  replyTo?: string | null;
+  authStatus?: AuthStatus | null;
+  isSpam?: boolean;
+  trashedAt?: string | null;
 }
 
 /**
@@ -258,33 +362,60 @@ export async function insertMessage(db: Db, input: NewMessageInput): Promise<Mes
 
   const id = input.id ?? crypto.randomUUID();
   const receivedAt = input.receivedAt ?? new Date().toISOString();
-  const row = await db.first<MailRow>(
-    `INSERT INTO mail_messages
-       (id, to_username, from_email, from_name, to_email, cc_emails, bcc_emails,
-        subject, snippet, body_text, body_html, body_gzip, size_bytes, attachments,
-        folder, is_read, is_starred, provider_id, received_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
-     RETURNING ${DETAIL_COLUMNS}`,
-    id,
-    input.username,
-    input.fromEmail,
-    input.fromName,
-    toEmail,
-    JSON.stringify(cc),
-    JSON.stringify(bcc),
-    input.subject,
-    payload.snippet,
-    payload.bodyGzip,
-    payload.sizeBytes,
-    JSON.stringify(attachments),
-    input.folder,
-    input.isRead ? 1 : 0,
-    input.isStarred ? 1 : 0,
-    input.providerId,
-    receivedAt
-  );
-  if (!row) throw new HttpError(503, 'db_error', 'Message could not be saved.');
-  return toDetailDto(row);
+  const threadId = await resolveThreadId(db, input.username, {
+    inReplyTo: input.inReplyTo,
+    references: input.references,
+    explicitThreadId: input.threadId,
+  });
+  const trashedAtVal = input.trashedAt ?? (input.folder === 'trash' ? receivedAt : null);
+
+  await db.batch([
+    {
+      sql: `INSERT INTO mail_messages
+         (id, to_username, from_email, from_name, to_email, cc_emails, bcc_emails,
+          subject, snippet, body_text, body_html, body_gzip, size_bytes, attachments,
+          folder, is_read, is_starred, provider_id, received_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      params: [
+        id,
+        input.username,
+        input.fromEmail,
+        input.fromName,
+        toEmail,
+        JSON.stringify(cc),
+        JSON.stringify(bcc),
+        input.subject,
+        payload.snippet,
+        payload.bodyGzip,
+        payload.sizeBytes,
+        JSON.stringify(attachments),
+        input.folder,
+        input.isRead ? 1 : 0,
+        input.isStarred ? 1 : 0,
+        input.providerId,
+        receivedAt,
+      ],
+    },
+    {
+      sql: `INSERT INTO mail_meta (
+         message_id, to_username, thread_id, in_reply_to, references_header,
+         reply_to, auth_status, trashed_at, updated_at, is_spam, labels_json
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]')`,
+      params: [
+        id,
+        input.username,
+        threadId,
+        input.inReplyTo ?? null,
+        input.references ?? null,
+        input.replyTo ?? null,
+        input.authStatus ?? null,
+        trashedAtVal,
+        receivedAt,
+        input.isSpam ? 1 : 0,
+      ],
+    },
+  ]);
+  return toDetailDto(await selectJoinedRow(db, input.username, id));
 }
 
 export function startOfUtcDayIso(now: Date = new Date()): string {

@@ -16,3 +16,4 @@
 export * from './mail-types';
 export * from './mail-read';
 export * from './mail-write';
+export * from './mail-meta';

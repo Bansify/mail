@@ -19,6 +19,7 @@ import {
   PenTool,
   Send,
   Settings,
+  ShieldAlert,
   Star,
   Sun,
   Trash2,
@@ -39,6 +40,7 @@ export const FOLDERS: Array<{
   { id: 'sent', label: 'Sent', icon: Send, accentClass: 'text-blue-700 dark:text-card-blue' },
   { id: 'drafts', label: 'Drafts', icon: FileText, accentClass: 'text-purple-700 dark:text-card-purple' },
   { id: 'archive', label: 'Archive', icon: Archive, accentClass: 'text-cyan-700 dark:text-card-cyan' },
+  { id: 'spam', label: 'Spam', icon: ShieldAlert, accentClass: 'text-amber-700 dark:text-card-peach' },
   { id: 'trash', label: 'Trash', icon: Trash2, accentClass: 'text-rose-700 dark:text-card-rose' },
 ];
 
@@ -161,8 +163,8 @@ export const NavPanel: React.FC<NavPanelProps> = ({
               <button
                 type="button"
                 onClick={variant === 'drawer' ? onCloseDrawer : onToggleRail}
-                title="Collapse panel"
-                aria-label="Collapse panel"
+                title="Toggle navigation rail"
+                aria-label="Toggle navigation rail"
                 className="flex items-center gap-2 rounded-full cursor-pointer text-left min-w-0"
               >
                 <BrandMark />
@@ -174,7 +176,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
                 type="button"
                 onClick={() => (variant === 'drawer' ? onCloseDrawer() : onToggleRail())}
                 title={variant === 'drawer' ? 'Close drawer' : 'Collapse'}
-                aria-label="Collapse panel"
+                aria-label={variant === 'drawer' ? 'Close navigation drawer' : 'Collapse panel'}
                 className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors cursor-pointer shrink-0"
               >
                 {variant === 'drawer' ? (
@@ -206,6 +208,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
               if (variant === 'drawer') onCloseDrawer();
             }}
             title="Compose"
+            aria-label="Compose email"
             className={`inline-flex items-center justify-center gap-2.5 rounded-full bg-card-mint text-on-card-mint font-semibold hover:opacity-95 transition-opacity cursor-pointer shadow-xs ${
               isOpen ? 'w-full px-4 py-2.5 text-[14px]' : 'w-11 h-11'
             }`}

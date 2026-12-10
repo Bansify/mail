@@ -10,7 +10,6 @@ import {
   Search,
   RefreshCw,
   LogOut,
-  Columns,
   Cloud,
   ExternalLink,
 } from 'lucide-react';
@@ -18,6 +17,7 @@ import { useMail } from '../context/MailContext';
 import type { RetentionLimit } from '../services/mailApi';
 import { ScallopBadge, StarburstEmblem } from './RailBits';
 import { SettingsAboutSection } from './SettingsAboutSection';
+import { SettingsPreferencesSection } from './SettingsPreferencesSection';
 import { SettingsShortcutsSection } from './SettingsShortcutsSection';
 
 const RETENTION_CHOICES: Array<{
@@ -59,8 +59,6 @@ export const SettingsModal: React.FC = () => {
     setIsSettingsModalOpen,
     theme,
     toggleTheme,
-    splitView,
-    setSplitView,
     currentUser,
     accountUrl,
     sendRemainingToday,
@@ -86,7 +84,18 @@ export const SettingsModal: React.FC = () => {
 
   const showAccount = matches('account', 'sync', 'sign out', currentUser.email, currentUser.name ?? '');
   const showStorage = matches('mailbox', 'storage', 'retention', '500', '1,500', 'store all', 'starred', 'quota');
-  const showAppearance = matches('appearance', 'theme', 'dark', 'light', 'layout', 'split', 'reading pane');
+  const showPreferences = matches(
+    'signature',
+    'privacy',
+    'external images',
+    'undo',
+    'send',
+    'blocked',
+    'split',
+    'layout',
+    'reading pane'
+  );
+  const showAppearance = matches('appearance', 'theme', 'dark', 'light');
   const showShortcuts = matches('keyboard', 'shortcuts', 'keys', 'compose', 'trash', 'star');
   const showAbout = matches('about', 'bansify', 'privacy', 'security', 'version');
 
@@ -379,7 +388,7 @@ export const SettingsModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  className="w-full text-left flex items-center gap-3.5 p-4 rounded-t-[20px] rounded-b-[4px] bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
+                  className="w-full text-left flex items-center gap-3.5 p-4 rounded-[20px] bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
                 >
                   <span className="w-10 h-10 rounded-xl bg-card-rose text-on-card-rose flex items-center justify-center shrink-0">
                     {theme === 'dark' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
@@ -408,44 +417,11 @@ export const SettingsModal: React.FC = () => {
                     />
                   </span>
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSplitView(splitView === 'vertical' ? 'none' : 'vertical')}
-                  className="w-full text-left flex items-center gap-3.5 p-4 rounded-t-[4px] rounded-b-[20px] bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
-                >
-                  <span className="w-10 h-10 rounded-xl bg-card-blue text-on-card-blue flex items-center justify-center shrink-0">
-                    <Columns className="w-5 h-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
-                      Split reading pane (Desktop)
-                    </span>
-                    <span className="block text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {splitView === 'vertical'
-                        ? 'Reading pane stays open on the right'
-                        : 'Full-width message list'}
-                    </span>
-                  </span>
-                  <span
-                    className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
-                      splitView === 'vertical'
-                        ? 'bg-light-primary dark:bg-dark-primary justify-end'
-                        : 'bg-light-surface-container-highest dark:bg-dark-surface-container-highest justify-start'
-                    }`}
-                  >
-                    <span
-                      className={`w-5 h-5 rounded-full ${
-                        splitView === 'vertical'
-                          ? 'bg-white dark:bg-dark-on-primary'
-                          : 'bg-light-outline dark:bg-dark-outline'
-                      }`}
-                    />
-                  </span>
-                </button>
               </div>
             </section>
           )}
+
+          <SettingsPreferencesSection visible={showPreferences} />
 
           <SettingsShortcutsSection visible={showShortcuts} />
 

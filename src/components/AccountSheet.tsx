@@ -52,6 +52,7 @@ export const AccountSheet: React.FC<AccountSheetProps> = ({ isOpen, anchorEl, on
 
   // Why the shared widget could not open. Non-null => show the fallback sheet.
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   const build = useCallback(
     (): AccountMenuInput =>
@@ -130,18 +131,20 @@ export const AccountSheet: React.FC<AccountSheetProps> = ({ isOpen, anchorEl, on
     let cancelled = false;
     setFallbackReason(null);
     const { state, opts } = buildRef.current();
-    void openAccountWidget(accountsWebOrigin, state, opts).then((result) => {
+    void openAccountWidget(accountsWebOrigin, state, opts, retryCount > 0).then((result) => {
       if (cancelled) {
         if (result.ok) closeAccountWidget();
         return;
       }
-      if (!result.ok) setFallbackReason(result.message);
+      if (!result.ok) {
+        setFallbackReason('message' in result ? result.message : 'The account widget is unavailable.');
+      }
     });
     return () => {
       cancelled = true;
       closeAccountWidget();
     };
-  }, [isOpen, accountsWebOrigin]);
+  }, [isOpen, accountsWebOrigin, retryCount]);
 
   // While the sheet is open, keep it live: a message arriving changes the
   // unread pills, and toggling the theme must not leave a light card on a dark
@@ -169,8 +172,10 @@ export const AccountSheet: React.FC<AccountSheetProps> = ({ isOpen, anchorEl, on
         void switchAccount(account.id);
       }}
       onSignOut={(id) => {
+        if (accounts.length <= 1) onClose();
         void signOutAccount(id);
       }}
+      onRetryWidget={() => setRetryCount((n) => n + 1)}
       onSignOutAll={() => {
         onClose();
         void signOutAllAccounts();

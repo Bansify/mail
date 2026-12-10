@@ -115,7 +115,14 @@ test('schema bootstrap is idempotent and safe to run on every cold start', async
   );
   assert.deepEqual(
     indexes.map((i) => i.name),
-    ['idx_mail_user_folder', 'idx_mail_user_starred']
+    [
+      'idx_mail_meta_spam',
+      'idx_mail_meta_thread',
+      'idx_mail_user_folder',
+      'idx_mail_user_size',
+      'idx_mail_user_starred',
+      'idx_mail_user_unread',
+    ]
   );
 });
 

@@ -9,9 +9,9 @@
 import { readBodies } from './db';
 import { HttpError } from './http';
 
-export type Folder = 'inbox' | 'starred' | 'sent' | 'drafts' | 'archive' | 'trash';
+export type Folder = 'inbox' | 'starred' | 'sent' | 'drafts' | 'archive' | 'trash' | 'spam';
 export type StoredFolder = 'inbox' | 'sent' | 'drafts' | 'archive' | 'trash';
-const FOLDERS: readonly Folder[] = ['inbox', 'starred', 'sent', 'drafts', 'archive', 'trash'];
+const FOLDERS: readonly Folder[] = ['inbox', 'starred', 'sent', 'drafts', 'archive', 'trash', 'spam'];
 
 export interface AttachmentMeta {
   name: string;
@@ -40,12 +40,22 @@ export interface MailRow {
   is_read: number;
   is_starred: number;
   received_at: string;
+  provider_id?: string | null;
+  meta_thread_id?: string | null;
+  meta_in_reply_to?: string | null;
+  meta_references?: string | null;
+  meta_reply_to?: string | null;
+  meta_auth_status?: string | null;
+  meta_trashed_at?: string | null;
+  meta_updated_at?: string | null;
+  meta_is_spam?: number | null;
+  meta_labels?: string | null;
 }
 
 /** What the browser gets. Camel-case, no DB column names leak out. */
 export interface MessageDto {
   id: string;
-  folder: StoredFolder;
+  folder: StoredFolder | 'spam';
   from: { name: string | null; email: string };
   to: string[];
   cc: string[];
@@ -58,12 +68,23 @@ export interface MessageDto {
   attachments: AttachmentMeta[];
   bodyText?: string;
   bodyHtml?: string | null;
+  messageId?: string | null;
+  threadId?: string | null;
+  inReplyTo?: string | null;
+  references?: string | null;
+  replyTo?: string | null;
+  authStatus?: string | null;
+  isSpam?: boolean;
+  labels?: string[];
+  updatedAt?: string | null;
 }
 
 export const LIST_COLUMNS =
-  'id,folder,from_email,from_name,to_email,cc_emails,bcc_emails,subject,snippet,attachments,is_read,is_starred,received_at';
+  'm.id,m.folder,m.from_email,m.from_name,m.to_email,m.cc_emails,m.bcc_emails,m.subject,m.snippet,m.attachments,m.is_read,m.is_starred,m.received_at,m.provider_id,mm.thread_id AS meta_thread_id,mm.in_reply_to AS meta_in_reply_to,mm.references_header AS meta_references,mm.reply_to AS meta_reply_to,mm.auth_status AS meta_auth_status,mm.trashed_at AS meta_trashed_at,mm.updated_at AS meta_updated_at,mm.is_spam AS meta_is_spam,mm.labels_json AS meta_labels';
 // size_bytes is needed for the ETag (and for draft edits), so detail reads it too.
-export const DETAIL_COLUMNS = `${LIST_COLUMNS},size_bytes,body_text,body_html,body_gzip`;
+export const DETAIL_COLUMNS = `${LIST_COLUMNS},m.size_bytes,m.body_text,m.body_html,m.body_gzip`;
+export const ROW_DETAIL_COLUMNS =
+  'id,folder,from_email,from_name,to_email,cc_emails,bcc_emails,subject,snippet,attachments,is_read,is_starred,received_at,provider_id,size_bytes,body_text,body_html,body_gzip';
 
 export const MAX_RECIPIENTS = 25;
 export const MAX_SUBJECT_CHARS = 255;
@@ -163,9 +184,10 @@ function parseJsonArray<T>(raw: unknown): T[] {
 
 /** List-view DTO: no bodies, so listing 50 mails never decompresses anything. */
 export function toDto(row: MailRow): MessageDto {
+  const isSpam = row.folder === 'trash' && Number(row.meta_is_spam ?? 0) === 1;
   return {
     id: row.id,
-    folder: row.folder,
+    folder: isSpam ? 'spam' : row.folder,
     from: { name: row.from_name, email: row.from_email },
     to: splitList(row.to_email),
     cc: parseJsonArray<string>(row.cc_emails),
@@ -176,6 +198,15 @@ export function toDto(row: MailRow): MessageDto {
     isRead: Boolean(row.is_read),
     isStarred: Boolean(row.is_starred),
     attachments: parseJsonArray<AttachmentMeta>(row.attachments),
+    ...(row.provider_id ? { messageId: row.provider_id } : {}),
+    ...(row.meta_thread_id ? { threadId: row.meta_thread_id } : {}),
+    ...(row.meta_in_reply_to ? { inReplyTo: row.meta_in_reply_to } : {}),
+    ...(row.meta_references ? { references: row.meta_references } : {}),
+    ...(row.meta_reply_to ? { replyTo: row.meta_reply_to } : {}),
+    ...(row.meta_auth_status ? { authStatus: row.meta_auth_status } : {}),
+    ...(isSpam ? { isSpam: true } : {}),
+    ...(row.meta_labels ? { labels: parseJsonArray<string>(row.meta_labels) } : {}),
+    ...(row.meta_updated_at ? { updatedAt: row.meta_updated_at } : {}),
   };
 }
 
