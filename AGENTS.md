@@ -1,4 +1,4 @@
-# AGENTS.md — rules for working on Bansify Mail
+# AGENTS.md - rules for working on Bansify Mail
 
 Read this before you change anything. Keep it up to date. Do not delete it.
 
@@ -57,7 +57,7 @@ Read `docs/MAIL.md` for how it works, `docs/SETUP.md` for the human setup steps,
 8. **Attachments: tiny only (under 200 KB total), otherwise skip with a note.**
    Today: attachment bytes are never stored. Only name, type and size are kept, and the UI
    says so. Storing tiny files is a future decision (see `PLAN.md`).
-9. **Per-user daily send cap** (default 30, range 20–50). Config: `DAILY_SEND_LIMIT`.
+9. **Per-user daily send cap** (default 30, range 20-50). Config: `DAILY_SEND_LIMIT`.
 10. **Keep the existing visual design.** Replace mocks with API hooks; do not restyle.
 11. **Comment the "why" in code**, not the "what". Keep comments short and plain.
 11b. **Never cache mail in the service worker.** `vite.config.ts` excludes `/api/*` on
@@ -86,10 +86,10 @@ Read `docs/MAIL.md` for how it works, `docs/SETUP.md` for the human setup steps,
 11d. **Keep the shell responsive.** Use `100dvh` + flex `min-h-0` (no magic pixel heights),
    keep tap targets >= 44px, and keep `SettingsModal`/`ComposeModal` lazy-loaded so the first
    paint stays small.
-12. **File size limit — hard 500 lines, enforced.**
+12. **File size limit - hard 500 lines, enforced.**
     - Every `.ts` / `.tsx` / `.mjs` / `.js` / `.css` / `.html` / `.sql` / `.md` file stays
       **at or below 500 lines**. There is no 800-line escape hatch any more.
-    - If a file crosses 500, split it **in the same session** — never "later".
+    - If a file crosses 500, split it **in the same session** - never "later".
     - When you find an existing file over 500, split it as part of your change.
     - Splitting must be **behaviour-preserving**: same exported names, same logic, same
       error messages, same user-visible text, same tests passing. Move code; do not rewrite

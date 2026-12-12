@@ -8,7 +8,7 @@
 //
 // Metadata is decoration: unread badges and the send quota both need D1. It is
 // loaded separately (`GET /api/session/meta`) so a slow or failing database can
-// neither delay nor block a verified shell. Unknown values stay `null` — never a
+// neither delay nor block a verified shell. Unknown values stay `null` - never a
 // zero, because "0 unread" is a claim and "not loaded yet" is not.
 //
 // The full `/api/session` response is unchanged for existing consumers; the app

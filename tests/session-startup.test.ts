@@ -7,7 +7,7 @@
 //   1. two consumers of the same identity make ONE network call;
 //   2. /u/0 and /u/1 never share a request or an answer;
 //   3. when the last consumer goes away the request is aborted, and nothing is
-//      cached afterwards (a later mount asks again — no stale signed-in view).
+//      cached afterwards (a later mount asks again - no stale signed-in view).
 // =============================================================================
 
 import { test, beforeEach, afterEach } from 'node:test';

@@ -131,7 +131,7 @@ export const EmailThreadPanel: React.FC<{
                 }`}
               >
                 <span className="truncate">
-                  {item.senderName} — {item.snippet || item.subject || '(No preview)'}
+                  {item.senderName} - {item.snippet || item.subject || '(No preview)'}
                 </span>
                 <span className="shrink-0 tabular-nums opacity-75">{item.dateFormatted}</span>
               </button>

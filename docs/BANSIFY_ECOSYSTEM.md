@@ -55,17 +55,17 @@ The revision identifiers are provenance, not promises that these are still the l
 
 ## Product and repository map
 
-### Accounts — identity and shared SSO
+### Accounts - identity and shared SSO
 
 - Repository: [Bansify/accounts](https://github.com/Bansify/accounts); browser UI is static Pages content and the API is a Cloudflare Worker backed by its own D1 database.
 - Public surfaces documented in source: `accounts.bansify.com` for sign-in/UI and `api.bansify.com` for server-side API calls.
 - Owns user identity, sessions, account recovery/profile, Google identity linking, optional MFA/passkeys, OAuth 2.0 + S256 PKCE, first-party client policy, and the multi-account browser session slots.
-- The multi-account session design supports up to six account slots (`a`–`f`), `/u/0`…`/u/5` tab selection and HttpOnly parent-domain cookies. Do not copy credentials into client storage.
+- The multi-account session design supports up to six account slots (`a`-`f`), `/u/0`…`/u/5` tab selection and HttpOnly parent-domain cookies. Do not copy credentials into client storage.
 - Hosts the shared account menu at `web/widget/account-menu.js`. Consumers pass account data and callbacks; account switching/sign-out remain Accounts API operations mediated by each host app.
 - Mail contract to preserve: [Accounts `docs/MAIL_INTERNAL.md`](https://github.com/Bansify/accounts/blob/main/docs/MAIL_INTERNAL.md). The contract specifies the internal username lookup, cookie forwarding, multi-account routes and same-zone Worker routing constraint.
 - Current Mail server-to-server base is `https://api.bansify.com`; browser-facing sign-in links use `https://accounts.bansify.com`. A server Worker calling the Pages host can hit HTML instead of the Accounts Worker. Do not swap these origins casually.
 
-### Mail — webmail and email API
+### Mail - webmail and email API
 
 - Repository: this checkout, [Bansify/mail](https://github.com/Bansify/mail); product URL: `https://mail.bansify.com`.
 - Web app: React/Vite PWA in `src/`. Same-origin `/api/*` calls go to the Mail Cloudflare Worker in `worker/`.
@@ -75,7 +75,7 @@ The revision identifiers are provenance, not promises that these are still the l
 - Android client is a separate repository, [Bansify/mailapp](https://github.com/Bansify/mailapp), package `com.bansify.mail`. It uses Accounts OAuth/PKCE and the Mail Worker REST API; it is not built from this repository's `android/` directory, which contains the web app's wrapper/TWA configuration.
 - Mail's integration docs: [`MAIL.md`](MAIL.md), [`NATIVE_API.md`](NATIVE_API.md), [`SENDING.md`](SENDING.md), [`SETUP.md`](SETUP.md), [`EMBED_MODE.md`](EMBED_MODE.md).
 
-### Drive — web storage backed by Telegram
+### Drive - web storage backed by Telegram
 
 - Repository: [Bansify/drive](https://github.com/Bansify/drive); product URL: `https://drive.bansify.com`.
 - Web client uses `@mtcute/web` and streams file bytes between the browser and Telegram MTProto data centers. Do not describe the D1 database as the file-bytes store.
@@ -84,7 +84,7 @@ The revision identifiers are provenance, not promises that these are still the l
 - Documented routes include `/api/drive/bootstrap`, `/api/drive/vault` (GET/PUT/DELETE), and `/api/drive/shares` (POST) plus public share retrieval. See Drive `README.md` and `worker/src/index.ts` before relying on exact details.
 - Drive has its own embed-mode contract for Bansify Browser: `https://drive.bansify.com/?embed=1` hides Drive-owned chrome. Mail has its own, independent implementation described below.
 
-### Browser — Android browser and web/API companion
+### Browser - Android browser and web/API companion
 
 - Android app repository: [Bansify/browser](https://github.com/Bansify/browser), Kotlin + Jetpack Compose. It is a local browser; browsing does not require an account.
 - The reviewed source contains `RealBansifyAccountProvider`, an Accounts OAuth/PKCE flow, encrypted token storage, a `SyncEngine`, and an API client. Do not rely on older README/roadmap language that calls the account feature a placeholder without checking the current source.
@@ -93,7 +93,7 @@ The revision identifiers are provenance, not promises that these are still the l
 - Separate repository: [Bansify/browserweb](https://github.com/Bansify/browserweb) is the Browser website/download surface and also contains the Worker source for Browser sync/backup APIs. Do not assume all Browser backend code lives in `Bansify/browser`.
 - Browser source docs: [architecture](https://github.com/Bansify/browser/blob/main/docs/ARCHITECTURE.md), [build](https://github.com/Bansify/browser/blob/main/docs/BUILD.md), [roadmap](https://github.com/Bansify/browser/blob/main/docs/ROADMAP.md), and [browserweb Worker README](https://github.com/Bansify/browserweb/blob/main/worker/README.md).
 
-### Notes — adjacent account-backed product
+### Notes - adjacent account-backed product
 
 - Repository: [Bansify/notes](https://github.com/Bansify/notes); product URL: `https://notes.bansify.com`.
 - README describes a local-first web notes app, a separate Worker/D1 database, OAuth/PKCE with Accounts, per-tab account selection, and push/pull sync with cursors/tombstones.

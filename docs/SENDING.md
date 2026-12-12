@@ -23,7 +23,7 @@ knows about two things: build an `OutboundMail`, hand it over.
 
 | File | Job |
 | --- | --- |
-| `send/types.ts` | `OutboundMail` — the one message shape every adapter accepts |
+| `send/types.ts` | `OutboundMail` - the one message shape every adapter accepts |
 | `send/resend.ts` | Resend's REST API (10 s timeout, 429 → `provider_rate_limited`, other failures → 502) |
 | `send/cloudflare.ts` | Cloudflare Email Sending through the `send_email` binding (same error mapping) |
 | `send/index.ts` | Picks the configured provider; throws Mail's own 503 when none is ready |
@@ -36,17 +36,17 @@ provider id, draft cleanup and retention. The browser never sees a provider key.
 
 | `MAIL_SEND_PROVIDER` | Needs | Result |
 | --- | --- | --- |
-| unset | — | Auto: `RESEND_API_KEY` first, then the `EMAIL` binding, else 503 |
+| unset | - | Auto: `RESEND_API_KEY` first, then the `EMAIL` binding, else 503 |
 | `resend` | `RESEND_API_KEY` secret | Sends through `api.resend.com` |
 | `cloudflare` | `[[send_email]]` binding named `EMAIL` | Sends through Cloudflare Email Sending |
-| anything else | — | **503 `sending_not_configured`** and a logged `send_provider_unknown` |
+| anything else | - | **503 `sending_not_configured`** and a logged `send_provider_unknown` |
 
 An explicitly named provider that is missing its credential is a hard 503, never a quiet
 fallback to another vendor: a half-finished deploy must not send through an account the owner
 did not choose.
 
 `GET /api/health` reports the outcome as `send: { provider: "resend" | "cloudflare" | null }`
-plus `configured.emailBinding` (booleans only — never a key, never a prefix).
+plus `configured.emailBinding` (booleans only - never a key, never a prefix).
 
 ## Option 1: Resend (current default, free)
 
@@ -82,14 +82,14 @@ Because it is a beta on a paid plan, it is documented here as a choice, not a re
 
 ## Option 3: your own mail server
 
-Possible, and the only way to own delivery end to end — but it is infrastructure work, not a
+Possible, and the only way to own delivery end to end - but it is infrastructure work, not a
 code change: a VPS with a static IP, the host allowing outbound port 25, a PTR/rDNS record
 matching the server name, a full stack (Postfix/Mailcow/Maddy), a 2048-bit DKIM key, SPF, DMARC
 reporting, blocklist monitoring and an IP warm-up that can take weeks. New IPs land in spam
 until they build reputation, so for a mailbox that sends a few dozen mails a day the effort is
 almost never worth it.
 
-If it is ever done, Mail only needs a new adapter in `worker/src/send/` — the route, the quota
+If it is ever done, Mail only needs a new adapter in `worker/src/send/` - the route, the quota
 and the Sent copy stay untouched.
 
 ## DNS records every option needs
@@ -100,7 +100,7 @@ and the Sent copy stay untouched.
 | DKIM (`TXT` at `<selector>._domainkey`) | Signs each message; the provider prints the value |
 | DMARC (`TXT` at `_dmarc`) | Tells receivers what to do on failure; start `p=none`, tighten later |
 
-Only one SPF record may exist per domain — if another app already sends from `APP_DOMAIN`,
+Only one SPF record may exist per domain - if another app already sends from `APP_DOMAIN`,
 extend that record instead of adding a second one.
 
 ## Known gap

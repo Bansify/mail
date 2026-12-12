@@ -99,7 +99,7 @@ const ACCOUNTS_LOOKUP_TIMEOUT_MS = 5000;
 /**
  * Ask Accounts, not its database, whether this mailbox name is registered.
  * Server-to-server call, so it goes to AUTH_HUB_URL like every other Accounts
- * fetch — never to AUTH_SIGNIN_URL, which is only for browser links.
+ * fetch - never to AUTH_SIGNIN_URL, which is only for browser links.
  */
 async function accountExists(username: string, config: Config): Promise<boolean> {
   const token = config.accountsInternalToken;

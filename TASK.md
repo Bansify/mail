@@ -1,8 +1,8 @@
-# TASK.md — session log
+# TASK.md - session log
 
 Updated every session. Newest first.
 
-## 2026-12-10 — Reliability, security, threading, Spam, preferences & UI polish (R2 skipped)
+## 2026-12-10 - Reliability, security, threading, Spam, preferences & UI polish (R2 skipped)
 
 **Owner request:** fix all major backend and frontend gaps across Bansify Mail to bring it to production quality, while strictly omitting Cloudflare R2 attachment upload/download UI (keeping metadata honest and documenting future R2 integration).
 
@@ -14,7 +14,7 @@ Updated every session. Newest first.
 - **Frontend state & UI (`src/context/*`, `src/services/*`, `src/components/*`, `src/App.tsx`):** switched multi-select actions to `/api/mail/messages/batch`, bounded detail LRU cache to 150 entries, kept Search & Avatar visible in vertical/horizontal Split View, added `Spam` folder, advanced search filter popover, inline/pop-out Reply-All with quoted text, thread switcher, raw headers modal, print helper, configurable Undo Send, email signature, recipient multi-address parsing/autocomplete, Trash/Spam permanent-delete confirmation modal, keyboard shortcuts (`j`/`k`, `?`, `/`, `Ctrl+Enter`), and `ErrorBoundary`.
 - **R2 attachments explicitly omitted (`docs/ATTACHMENTS_R2.md`):** no R2 bucket binding or fake upload/download UI was added; documented the R2 schema and security plan for a future release.
 
-## 2026-12-07 — Bansify ecosystem documentation and Mail status corrections
+## 2026-12-07 - Bansify ecosystem documentation and Mail status corrections
 
 **Owner request:** document where Accounts, Mail, Drive, Browser, Notes and related products live, how they integrate, and preserve enough durable context to avoid guessing across repositories.
 
@@ -30,7 +30,7 @@ Updated every session. Newest first.
 
 **Verification:** `npm run check:sizes` (118 files), `npm run lint`, `npm run build`, and `npm test` pass on 2026-12-07. The full UI suite ran with `npm run preview:api` active. Production deployment was not checked. `npm audit fix` plus a scoped `workbox-build` → patched `glob` 14 override cleared the dependency findings; `npm audit` reports zero vulnerabilities.
 
-## 2026-12-07 — Expressive Bansify UI redesign, ETag/304 cache synchronization, and Reader improvements
+## 2026-12-07 - Expressive Bansify UI redesign, ETag/304 cache synchronization, and Reader improvements
 
 **Owner request:** adopt the expressive Bansify Mail UI, make the profile button fill 100% of the circle with zero inner padding, remove embed mode so the header is never hidden when embedded, delete the app dock UI and its embedded app iframes, make the mobile sidebar drawer take 75% of the screen width (`75vw`) with straight uncurved ends (`rounded-none`), remove all background flower watermarks for a clean design, and adopt a Gmail Android-style email reader layout in Bansify colors with dark/light theme matching and zero extra padding below the email.
 
@@ -39,24 +39,24 @@ Updated every session. Newest first.
 - `src/components/AccountAvatarButton.tsx`: removed the outer padding/border ring so the profile avatar fills 100% (`h-full w-full p-0`) of the circle edge-to-edge.
 - `src/lib/embedMode.ts`, `src/main.tsx`, `src/index.css`, `src/components/MailShell.tsx`, `src/data/dock.ts`, `src/components/RailBits.tsx`: removed embed-mode header hiding (`data-embed` / `data-browser-chrome`), deleted `src/data/dock.ts`, `DockTile`, the right-hand app dock, and embedded app iframe panes from `MailShell.tsx`, and removed all `ScallopWatermark` background flower decorations across the app.
 - `src/components/NavPanel.tsx`: updated the mobile navigation drawer (`variant === 'drawer'`) to take `75%` of the viewport width (`w-[75vw] max-w-[75vw]`) with straight uncurved ends (`rounded-none`).
-- `src/components/EmailDetail.tsx`: redesigned in Gmail Android's reader layout with Bansify colors — top action bar (`Back`, `Move to Inbox` / `Archive`, `Delete`, `Mark unread`, `Print`), Subject + folder badge row with the `Star` button on the right, and a rounded message card wrapping the Sender row (`Avatar`, `Sender + Date`, `to me ▾` expandable metadata box, inline quick `Reply` / `Forward` icon buttons) and an inner bordered content card with theme-aware `buildSrcDoc` (`#201E28` in dark mode, `#FFFFFF` in light mode), tight visual-line height estimation, and bottom `Reply` / `Reply all` / `Forward` pills.
+- `src/components/EmailDetail.tsx`: redesigned in Gmail Android's reader layout with Bansify colors - top action bar (`Back`, `Move to Inbox` / `Archive`, `Delete`, `Mark unread`, `Print`), Subject + folder badge row with the `Star` button on the right, and a rounded message card wrapping the Sender row (`Avatar`, `Sender + Date`, `to me ▾` expandable metadata box, inline quick `Reply` / `Forward` icon buttons) and an inner bordered content card with theme-aware `buildSrcDoc` (`#201E28` in dark mode, `#FFFFFF` in light mode), tight visual-line height estimation, and bottom `Reply` / `Reply all` / `Forward` pills.
 - `src/App.tsx`, `index.html`: removed the visual startup splash screen so the app opens directly onto the theme surface without a logo or loading gate.
 - `src/services/mailboxCache.ts`, `src/services/mailApi.ts`, `src/context/useMailbox.ts`, `src/context/useCompose.ts`: added client-side `ETag` / `If-None-Match` (`304 Not Modified`) revalidation on `GET /api/mail/messages/:id`, synchronized `folderCacheRef` on every local mutation, invalidated destination folder caches, and added `restoreEmails`, `emptyTrash`, and cached `openDraft`.
 - `src/components/EmailList.tsx`, `src/components/EmailListToolbar.tsx`, `src/components/ComposeModal.tsx`, `src/App.tsx`: split `EmailListToolbar` to keep every file well under 500 lines, added `Move to Inbox` and `Empty Trash now`, quick `Unread`/`Files` filter pills, outside-click dropdown closure, auto-expanding `Cc`/`Bcc` on draft reopen, and `e`/`u` shortcuts.
 
-## 2026-10-23 — Phone chrome, Archive, and the switching contract re-proved
+## 2026-10-23 - Phone chrome, Archive, and the switching contract re-proved
 
-**Owner report:** "the bottom tab bar with 5 tabs should not exist — delete it at code level; check
+**Owner report:** "the bottom tab bar with 5 tabs should not exist - delete it at code level; check
 what is wrong with archiving chats and fix it; account switching still does not work; keep desktop
 exactly as it is, but on a phone the 3-line menu must sit outside/left of the search bar, the search
 bar in the middle, and the dock-style profile avatar to its right."
 
-**1. Bottom tab bar — deleted, not hidden.**
+**1. Bottom tab bar - deleted, not hidden.**
 `MobileBottomNav.tsx` (5 folder tabs) was still rendered by `App.tsx`. Component deleted, import and
 render site removed. Folder navigation on a phone is the drawer behind the hamburger, which already
 existed. `tests/ui-mobile.test.tsx` asserts that no bottom `nav` exists any more.
 
-**2. Archive chats — a Worker field whitelist bug.**
+**2. Archive chats - a Worker field whitelist bug.**
 The client sends `PATCH /api/mail/messages/:id { moveToArchive: true }`, but
 `worker/src/mail-write.ts` did not list `moveToArchive` in `PATCH_FIELDS`, so `parsePatch()` threw
 `400 bad_field: Field "moveToArchive" cannot be changed.` Reproduced with curl before the fix.
@@ -71,7 +71,7 @@ The client sends `PATCH /api/mail/messages/:id { moveToArchive: true }`, but
   and UI `ui-mobile.test.tsx` (select a row, press the toolbar Archive, the row leaves the list and is
   listed under Archive, then the local mailbox is restored).
 
-**3. Account switching — re-verified against the real widget, not the stub.**
+**3. Account switching - re-verified against the real widget, not the stub.**
 `POST /api/mail/accounts/switch {id}` answers 200 with the rewritten list, and the real
 `Bansify/accounts` `web/widget/account-menu.js` closes the sheet and delegates to `opts.onSwitchAccount`
 (no `/auth/switch` call of its own). A throwaway probe that imported the real widget sources into jsdom
@@ -89,9 +89,9 @@ social card. Desktop and tablet output is byte-for-byte the old markup; the phon
 **Verification:** `lint` ✓, `check:sizes` 112 files ✓, `npm test` (**237 pass / 0 fail**, `ui-switcher`
 12/12, new `ui-mobile` 3/3), `build` ✓, `wrangler deploy --dry-run` ✓.
 
-## 2026-10-22 — Account switching was dead: the switcher is back in the shell
+## 2026-10-22 - Account switching was dead: the switcher is back in the shell
 
-**Owner report:** "UI glitch — account switching is not working."
+**Owner report:** "UI glitch - account switching is not working."
 
 **Root cause.** The `MailShell` layout (the card-based redesign) replaced the old `Header`, but the
 account sheet only ever lived inside `Header`, and `MailShell` never mounted `AccountSheet` at all.
@@ -115,12 +115,12 @@ UI tests had been red for the same reason: `account trigger exists`.
 - Split for the 500-line rule, behaviour unchanged: `NavPanel.tsx` (the rail + drawer panel) and
   `RailBits.tsx` (`RailItem`, `DockTile`). `MailShell` went from a would-be 525 lines to 259.
 
-**Verification:** `check:sizes` (111 files), `lint`, `npm test` **232 pass / 0 fail** — the 11
+**Verification:** `check:sizes` (111 files), `lint`, `npm test` **232 pass / 0 fail** - the 11
 `ui-switcher` tests that were failing now pass (sheet opens from the avatar, a click on bob really
 switches the mailbox with no stale row, Esc closes, sign-out hops, fallback sheet works). A throwaway
 end-to-end probe (real avatar click → sheet → bob) was run and then deleted. `build` ✓.
 
-## 2026-10-21 — Accounts wire compatibility (the `MAIL_BACKEND_AGENT_PROMPT.md` fixes)
+## 2026-10-21 - Accounts wire compatibility (the `MAIL_BACKEND_AGENT_PROMPT.md` fixes)
 
 **Owner request:** read `docs/MAIL_BACKEND_AGENT_PROMPT.md` in `Bansify/accounts` and apply every
 code fix in `Bansify/mail`.
@@ -149,19 +149,19 @@ the Pages host can never be `AUTH_HUB_URL` (it answers HTML to a server-to-serve
 **Why both, and why the legacy name comes first:** the live `Bansify/accounts` deployment issues
 `gothwad_*` cookies, compares `X-Gothwad-Authuser`, and registers the `gothwad-mail` client, while
 the APK's `applicationId` is `com.gothwad.mail` (verified in `Bansify/mailapp/app/build.gradle.kts`
-— it also targets `android:host="mail.bansify.com"`). A rename on either side must not need a
+- it also targets `android:host="mail.bansify.com"`). A rename on either side must not need a
 synchronised release, so Mail accepts both everywhere and prefers the one that exists today.
 
 **Verification:** `check:sizes` (106 files), `lint`, `test:language`, `npm test`
 **232 pass / 0 fail** (worker 145, +8 in `worker/test/wire-compat.test.ts`), `build`,
 `wrangler deploy --dry-run`.
 
-## 2026-10-20 — Rebrand to Bansify, wire identifiers unchanged
+## 2026-10-20 - Rebrand to Bansify, wire identifiers unchanged
 
 Brand text says **Bansify**, domains come from config as `bansify.com`, and every identifier
 Accounts issues stayed put (#17 renamed them, PR #18 restored them). See the entry above.
 
-## 2026-11-12 — Native app backend: OAuth enforcement, search, batch actions, App Links
+## 2026-11-12 - Native app backend: OAuth enforcement, search, batch actions, App Links
 
 **Owner request:** read `docs/MAIL_BACKEND_AGENT_PROMPT.md` from `Bansify/accounts` and
 implement every requirement in `Bansify/mail` end-to-end, then run all verification.
@@ -172,7 +172,7 @@ implement every requirement in `Bansify/mail` end-to-end, then run all verificat
 | --- | --- |
 | `/api/oauth/userinfo` returns `client_id`, `aud`, `scopes`/`scope`, `given_name`, `family_name` | Confirmed in `Bansify/accounts` `cloudflare-worker/src/routes/oauth.ts` |
 | `gothwad-mail` / `com.gothwad.mail` / those four scopes are registered | Confirmed in `migrations/0014_first_party_native.sql` |
-| Mail must enforce audience + `mail` scope | Correct: `resolveBearer` previously accepted **any** valid Accounts token, including one minted for Store or Tube — a real cross-app hole |
+| Mail must enforce audience + `mail` scope | Correct: `resolveBearer` previously accepted **any** valid Accounts token, including one minted for Store or Tube - a real cross-app hole |
 | `Bansify/mailapp` already calls these routes | Not yet: the app is still local-only (seed data, no HTTP client). The routes are therefore built to the documented contract and covered by Worker tests, and that is stated honestly rather than claimed as an end-to-end device test |
 | `/oauth/callback` works as a static file | Only with help: the SPA rewrite and the service worker's navigation fallback would both swallow it, so both were changed |
 
@@ -220,20 +220,20 @@ single-account list.
 
 **Not done / limits:** nothing is deployed. The Android app has no HTTP client yet, so the
 end-to-end device round trip is unverified; the contract is covered by Worker tests and by the
-live Accounts response shape. The assetlinks fingerprint is the one supplied in the brief — a
+live Accounts response shape. The assetlinks fingerprint is the one supplied in the brief - a
 release build signed with a different key needs its own fingerprint added.
 
-## 2026-11-05 — Sending becomes provider-neutral (Resend is a choice, not a dependency)
+## 2026-11-05 - Sending becomes provider-neutral (Resend is a choice, not a dependency)
 
-**Owner request:** we use Resend to send mail — can we be independent of it? What is needed, and
+**Owner request:** we use Resend to send mail - can we be independent of it? What is needed, and
 is code + Cloudflare enough or does something else have to be arranged?
 
-**Audit (facts, checked 2026-11):** a Worker cannot deliver mail itself — the runtime blocks
-outbound port 25 — so some relay is always required. Cloudflare's own answer, Email Sending
+**Audit (facts, checked 2026-11):** a Worker cannot deliver mail itself - the runtime blocks
+outbound port 25 - so some relay is always required. Cloudflare's own answer, Email Sending
 (public beta since 2026-04), needs the **Workers Paid** plan for arbitrary recipients, includes
 3,000 emails/month, and is not free. A self-hosted server needs a static IP, PTR, open port 25,
 DKIM/SPF/DMARC and IP warm-up. So "no vendor at all" is infrastructure, not code; "not locked to
-Resend" is code — and that is what was built (owner picked this option).
+Resend" is code - and that is what was built (owner picked this option).
 
 **What changed**
 
@@ -241,7 +241,7 @@ Resend" is code — and that is what was built (owner picked this option).
   `worker/src/resend.ts`), `cloudflare.ts` (the optional `send_email` binding) and `index.ts`,
   which picks the provider and throws Mail's own 503 when none is ready.
 - `MAIL_SEND_PROVIDER` (`resend` | `cloudflare`, unset = auto-detect: Resend key, then binding).
-  A named-but-unconfigured provider is a hard 503 plus a logged `send_provider_unknown` — never a
+  A named-but-unconfigured provider is a hard 503 plus a logged `send_provider_unknown` - never a
   silent fallback to another vendor.
 - Nothing else in the send path moved: same validation, same `DAILY_SEND_LIMIT` check **before**
   the provider call, same gzip Sent copy (now with the provider id), same draft cleanup, same
@@ -253,7 +253,7 @@ Resend" is code — and that is what was built (owner picked this option).
 - `docs/SENDING.md` (new): what sending actually requires, the three options with real 2026
   terms, DNS checklist, switch steps, and the known bounce-handling gap.
 
-**Tests:** `worker/test/send-provider.test.ts` (7) — default Resend path unchanged, binding path
+**Tests:** `worker/test/send-provider.test.ts` (7) - default Resend path unchanged, binding path
 pays the same `From`/to/cc/subject and stores its message id, explicit-but-missing provider →
 503 with nothing sent, auto-detect, 429/502 mapping (provider code never echoed), daily cap still
 checked first, health names the provider without leaking a key.
@@ -263,10 +263,10 @@ startup 7, routing 10, assets 7, auth 5, language 3); `npm run lint` clean; `npm
 clean; `npx wrangler deploy --dry-run` clean; every file under 500 lines.
 
 **Not done:** nothing is deployed; Cloudflare Email Sending stays disabled (it needs $5/month,
-which the owner's $0 rule forbids today). Bounces/complaints are still unhandled — the natural
+which the owner's $0 rule forbids today). Bounces/complaints are still unhandled - the natural
 next step for deliverability, and provider-specific.
 
-## 2026-10-24 — Startup: identity first, metadata never blocks the shell
+## 2026-10-24 - Startup: identity first, metadata never blocks the shell
 
 **Owner request:** the app sat on a full-screen "Loading your Bansify Account" gate for too
 long. Fix the real cause (audit for it, do not trust the prompt), keep authentication exactly as
@@ -276,7 +276,7 @@ strong, and do not break mail, the switcher or the drafts.
 in series: Accounts `/auth/me` (with cookie rotation), then `Db.from()` **including the schema
 bootstrap**, then `countSentToday`, then `unreadCounts` for every account, and only then the JSON
 that unlocked the whole app. The last two steps only feed a badge and one line of text. A failing
-unread query was even turned into `{}` — a fake "0 unread" — while a failing quota became `null`.
+unread query was even turned into `{}` - a fake "0 unread" - while a failing quota became `null`.
 
 **What changed**
 
@@ -293,11 +293,11 @@ unread query was even turned into `{}` — a fake "0 unread" — while a failing
 - `src/hooks/useSession.ts`: identity gate with attempt generations (late answers from an older
   attempt, an older account or an unmounted app are dropped). `applyAccount` resets `limits` to
   `null` so one account's quota is never shown on another.
-- `src/hooks/useSessionMeta.ts` (new): the deferred strip — `loading` / `ready` / `error`,
+- `src/hooks/useSessionMeta.ts` (new): the deferred strip - `loading` / `ready` / `error`,
   a retry that re-fetches only the strip, and a hard check that `meta.authuser` matches the
   account on screen.
 - `src/App.tsx`: renders the shell from identity alone; metadata arrives later. `src/components/
-  Sidebar.tsx`: quota skeleton, then the number or "Send limit unavailable — retry".
+  Sidebar.tsx`: quota skeleton, then the number or "Send limit unavailable - retry".
   `MailContext`/`useAccountsSwitcher` accept a late badge map instead of pretending it is empty.
 - `tests/ui-harness.tsx`: `setApiInterceptor()` so a test can hold or fail one API path while
   everything else runs for real.
@@ -311,22 +311,22 @@ unread query was even turned into `{}` — a fake "0 unread" — while a failing
 | `npm run build` | built; 24 precache entries, 500.30 KiB |
 | `node tools/check-file-sizes.mjs` | 93 files, none over 500 lines |
 | `npx wrangler deploy --dry-run --config worker/wrangler.toml` | clean |
-| `curl` 5x: full vs identity | full 1.2–2.5 ms, identity 0.9–1.1 ms (local SQLite) |
+| `curl` 5x: full vs identity | full 1.2-2.5 ms, identity 0.9-1.1 ms (local SQLite) |
 | Shell paint with meta held 2 s | shell 138 ms, strip 2152 ms |
 
-**Not done / limits:** this is a local, tested change — **nothing is deployed** by this session.
+**Not done / limits:** this is a local, tested change - **nothing is deployed** by this session.
 The local numbers use `node:sqlite`, so they say nothing about production D1 latency; the honest
 claim is that the shell no longer waits for unread/quota at all. Accounts' own startup was not
 touched (that repository is read-only from here).
 
 
-## 2026-10-22 — The account menu becomes the shared Accounts widget (audited, not copied)
+## 2026-10-22 - The account menu becomes the shared Accounts widget (audited, not copied)
 
 **Owner request:** read `docs/MAIL_UNIVERSAL_ACCOUNT_MENU_PROMPT.md` from `Bansify/accounts`,
 **audit both live repos first instead of trusting the brief**, build what is genuinely best,
 keep every file at or below 500 lines, keep tests and the build green, and keep the docs honest.
 
-**Audit — what the brief asked for vs. what the live code allows**
+**Audit - what the brief asked for vs. what the live code allows**
 
 | Brief says | Live code | Decision |
 | --- | --- | --- |
@@ -341,20 +341,20 @@ keep every file at or below 500 lines, keep tests and the build green, and keep 
 
 **What was built**
 
-- `src/services/accountWidget.ts` — one cached dynamic import (CORS module load, 5 s timeout),
+- `src/services/accountWidget.ts` - one cached dynamic import (CORS module load, 5 s timeout),
   `requestIdleCallback` preload after session boot, and results instead of throws.
-- `src/services/accountMenu.ts` — pure `buildAccountMenu()` mapping Mail state → widget
+- `src/services/accountMenu.ts` - pure `buildAccountMenu()` mapping Mail state → widget
   `(state, opts)`: user with photo, accounts with real avatars, `activeId`, `authuser`, `theme`,
   unread `badges`, `accountHref → /u/<n>/`, `nextUrl`, `manageAccountHref`, extras + handlers.
-- `src/components/AccountSheet.tsx` — the host: opens on the tapped avatar, pushes `update()`
+- `src/components/AccountSheet.tsx` - the host: opens on the tapped avatar, pushes `update()`
   while open, mirrors the widget's own close, and falls back to
   `AccountSheetFallback.tsx` (compact in-app sheet, full keyboard support) if the script cannot
   load. The avatar is therefore never dead.
-- `src/components/AccountAvatarButton.tsx` — one avatar button (photo or monogram, `+n` bubble)
+- `src/components/AccountAvatarButton.tsx` - one avatar button (photo or monogram, `+n` bubble)
   used by both the mobile and the desktop header; the tapped element is the widget's anchor.
-- `tools/account-menu-widget.stub.js` — the dev server serves it at `/widget/account-menu.js`
+- `tools/account-menu-widget.stub.js` - the dev server serves it at `/widget/account-menu.js`
   with the real API, so `npm run dev` and the jsdom tests exercise the same path as production.
-- `docs/ACCOUNTS_AGENT_PROMPT.md` — addendum listing the exact contract Mail depends on plus the
+- `docs/ACCOUNTS_AGENT_PROMPT.md` - addendum listing the exact contract Mail depends on plus the
   two changes requested from Accounts (arrow-key model in the sheet, stable widget URL).
 
 **Tests:** 162 pass (`npm test`), including the new `tests/account-widget.test.ts` (mapping, URL
@@ -363,9 +363,9 @@ stand-in and drive the real callbacks, worker tests for `signout-all` and the ne
 fields, and `tests/language.test.ts`. `npm run lint`, `npm run build` (309 kB, 92.4 kB gzip) and
 `npx wrangler deploy --dry-run` are clean; every file is under 500 lines.
 
-## 2026-10-21 — Gmail-level multi-account: `/u/<n>/` URLs, per-tab isolation, hard 500-line rule
+## 2026-10-21 - Gmail-level multi-account: `/u/<n>/` URLs, per-tab isolation, hard 500-line rule
 
-**Owner request:** make the switcher behave exactly like Google's — every tab its own account,
+**Owner request:** make the switcher behave exactly like Google's - every tab its own account,
 the account visible in the URL, and never a row from one account inside another account's frame.
 Also make the file-size rule actually enforced.
 
@@ -377,7 +377,7 @@ Also make the file-size rule actually enforced.
   rewrite; the folder lives only in the hash, so folder nav never touches the account.
 - **One account per tab.** Every API call sends `X-Gothwad-Authuser: <n>`; the Worker validates
   it and forwards it to Accounts as the tab selector (`worker/src/authuser.ts`). Two tabs, one
-  cookie jar, two mailboxes — verified by `worker/test/multitab.test.ts` (parallel reads, send
+  cookie jar, two mailboxes - verified by `worker/test/multitab.test.ts` (parallel reads, send
   From, cross-account 404).
 - **Paint order.** `MailProvider` keyed by slot id + per-slot caches
   (`src/services/mailboxCache.ts`), and switching is optimistic: flush draft → URL + session →
@@ -392,19 +392,19 @@ Also make the file-size rule actually enforced.
   `role="dialog"`, focus starts on the active row; safe-area bottom padding on phones.
 - **Deep links:** `public/_redirects` (`/u/*`, `/mail/u/*` → `/index.html` 200), `public/_headers`
   (`max-age=0, must-revalidate`), `appType: 'spa'`, and one manifest only (`manifest: false` in
-  the PWA plugin — it used to emit a second, differently-iconed copy).
+  the PWA plugin - it used to emit a second, differently-iconed copy).
 - **Hard 500-line rule:** `tools/check-file-sizes.mjs` now fails over 500 (no 800 escape hatch)
   and covers `.js/.css/.html/.sql/.md`. `TASK.md` was 663 lines, so its older sessions moved to
   `docs/TASK_ARCHIVE.md` (nothing deleted).
 
-**Tests:** 141 pass (`npm test`) — worker 82, UI 12, D1 15, config 10, auth 5, routing 10,
+**Tests:** 141 pass (`npm test`) - worker 82, UI 12, D1 15, config 10, auth 5, routing 10,
 assets 7, plus the size gate. `npm run lint`, `npm run build` (308 kB / 91.7 kB gzip) and
 `wrangler deploy --dry-run` clean. Fixed on the way: the SPA rewrite dropped
 `__mail_auth_return`, and the dev Accounts stub had a stale `authuser` after sign-out.
 
-## 2026-10-20 — File size rule (500 target / 800 max) + the splits it required
+## 2026-10-20 - File size rule (500 target / 800 max) + the splits it required
 
-**Owner request:** write the rule down permanently — keep every code file within 500–800 lines,
+**Owner request:** write the rule down permanently - keep every code file within 500-800 lines,
 aiming for 500; split any file that is already bigger into parts **without changing behaviour or
 logic**. Do not just document it: follow it now.
 

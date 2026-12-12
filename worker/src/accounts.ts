@@ -6,7 +6,7 @@
 //
 //   1. proxies the calls with the browser's cookies AND the tab's
 //      `X-Gothwad-Authuser` selector, so /u/0 and /u/1 tabs stay independent,
-//   2. forwards every rotated Set-Cookie (via session.ts) — dropping them would
+//   2. forwards every rotated Set-Cookie (via session.ts) - dropping them would
 //      sign the browser out of Accounts,
 //   3. adds the per-account unread counts from Mail's own D1.
 //
@@ -28,7 +28,7 @@ import { parseAccounts, unreadCounts, type PublicAccount } from './accountList';
 
 export interface AccountsPayload {
   activeId: string | null;
-  /** Index of the active account (0..5) — the /u/<n>/ the app should show. */
+  /** Index of the active account (0..5) - the /u/<n>/ the app should show. */
   authuser: number | null;
   accounts: PublicAccount[];
   /** username -> unread inbox count, from Mail's D1. */
@@ -77,7 +77,7 @@ interface UpstreamOptions {
 
 /**
  * One call to Accounts. Every answer Mail cannot use becomes a 401 (only when
- * Accounts really said "signed out") or a 503 — never a fake sign-out.
+ * Accounts really said "signed out") or a 503 - never a fake sign-out.
  */
 async function callAccounts(
   request: Request,

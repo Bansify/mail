@@ -17,7 +17,7 @@ looking at a website.
 ## Why the app has to cooperate
 
 The browser hides **its** chrome; it cannot hide ours. If this app keeps its own header, the
-user sees two stacked headers — the browser's and ours — and the illusion collapses instantly.
+user sees two stacked headers - the browser's and ours - and the illusion collapses instantly.
 
 So when `embed=1` is present:
 
@@ -38,7 +38,7 @@ So when `embed=1` is present:
 
 1. **Never delete `src/lib/embedMode.ts` or the CSS block in `index.css`.** They look unused
    because nothing in this repository calls them with `embed=1`; the browser does.
-2. **Any new top-level chrome must carry `data-browser-chrome`** — a new toolbar, banner or
+2. **Any new top-level chrome must carry `data-browser-chrome`** - a new toolbar, banner or
    footer. Otherwise it will show up inside the browser container and break the layout.
 3. **Do not gate embed mode behind a build flag or an env var.** It must work on the deployed
    site for every user of the browser.

@@ -266,7 +266,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
                 onClick={onRetryQuota}
                 className="text-left text-xs text-light-primary dark:text-dark-primary hover:underline cursor-pointer"
               >
-                Send limit unavailable — retry
+                Send limit unavailable - retry
               </button>
             )}
             {sessionMetaStatus === 'ready' && sendRemainingToday !== null && dailySendLimit !== null && (
@@ -297,7 +297,7 @@ export const NavPanel: React.FC<NavPanelProps> = ({
           <button
             type="button"
             onClick={(event) => onOpenAccountSheet(event.currentTarget)}
-            title={`${currentUser.email} — switch account`}
+            title={`${currentUser.email} - switch account`}
             aria-label={accountLabel}
             aria-haspopup="dialog"
             className={`flex min-w-0 flex-1 items-center gap-2 rounded-xl text-left cursor-pointer ${

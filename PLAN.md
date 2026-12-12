@@ -1,6 +1,6 @@
-# PLAN.md — what's built, what's next
+# PLAN.md - what's built, what's next
 
-## Phase 2 — 100% Cloudflare native + smart retention (this branch)
+## Phase 2 - 100% Cloudflare native + smart retention (this branch)
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -17,7 +17,7 @@
 | Deploy config | **Done** | Worker `mail`, D1 `mail` (`database_id = 87854cea-7feb-46f3-ab99-2a2137f31105`), two secrets. Dry-run clean. |
 | Docs | **Done** | README, AGENTS, TASK, PLAN, docs/MAIL.md, docs/SETUP.md, sql/ |
 
-## Phase 2.5 — UI/UX + speed + PWA (this branch)
+## Phase 2.5 - UI/UX + speed + PWA (this branch)
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -30,7 +30,7 @@
 | Accessibility | **Done** | `prefers-reduced-motion`, visible focus, 44px+ targets, unread announced as text. |
 | Expressive Mail UI | **Implemented and locally verified (2026-12-07)** | Scalloped motifs, grouped message cards, pastel avatars, and redesigned Compose/Settings; `npm test`, lint, build and size checks pass. See the newest `TASK.md` entry. |
 
-## Phase 2.9 — Native app backend
+## Phase 2.9 - Native app backend
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -43,7 +43,7 @@
 | Android app wiring | **Separate repo; README reviewed** | `Bansify/mailapp` documents a native OAuth client and Mail Worker API integration; the Android source is not in this checkout and was not reviewed in this task. Check its current source before changing the contract. |
 | Deploy | **Not verified here** | Pages and Worker deploy independently; source status is not proof of production deployment. See `docs/SETUP.md` and `docs/BANSIFY_ECOSYSTEM.md`. |
 
-## Phase 2.8 — Provider-neutral sending
+## Phase 2.8 - Provider-neutral sending
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -54,19 +54,19 @@
 | Bounces/complaints | **Open** | No webhook/queue consumer yet; provider-specific. |
 | Deploy | **Pending** | Local only. |
 
-## Phase 2.7 — Startup: identity first (this branch)
+## Phase 2.7 - Startup: identity first (this branch)
 
 | Area | Status | Notes |
 | --- | --- | --- |
 | Identity / metadata split | **Done** | `GET /api/session?meta=0` (one Accounts verification, zero D1) gates the shell; `GET /api/session/meta` brings unread badges + send quota afterwards. `/api/session` keeps its old shape for other consumers. |
-| Honest unknowns | **Done** | Failed unread counts are `null` (a real empty mailbox is `{}`); a failed quota is `null`. The UI shows skeletons, then the number or a retry — never an invented zero. |
+| Honest unknowns | **Done** | Failed unread counts are `null` (a real empty mailbox is `{}`); a failed quota is `null`. The UI shows skeletons, then the number or a retry - never an invented zero. |
 | Request sharing | **Done** | One in-flight request per endpoint + `authuser` selector (`services/sessionClient.ts`), aborted when the last consumer leaves, nothing cached after settle. |
 | Stale-answer safety | **Done** | Attempt generations in `useSession` + `meta.authuser` check in `App`; a late answer for account A cannot paint account B, and an abandoned attempt cannot restore a signed-out view. |
 | Send cap | **Unchanged** | Still counted and enforced inside `POST /api/mail/send`, independently of the delayed label. |
 | Tests | **Done** | 181 pass, incl. `worker/test/session-meta.test.ts`, `tests/session-startup.test.ts`, `tests/ui-startup.test.tsx`. |
 | Deploy | **Pending** | Local only. Worker + Pages deployment is the owner's step (see HANDOVER.md). |
 
-## Phase 1 — Real app on the free tier (done earlier)
+## Phase 1 - Real app on the free tier (done earlier)
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -107,7 +107,7 @@
   before deleting that project (see `docs/SETUP.md`).
 - Attachments metadata is kept, but there is no download because bytes are never stored.
 
-## Phase 3 — later (not started)
+## Phase 3 - later (not started)
 
 - Tiny attachment storage on R2 (free tier) with a per-user cap.
 - Threading (grouping replies).
@@ -115,7 +115,7 @@
 - Server-side search (SQLite `LIKE` or FTS5).
 - Optional scheduled cleanup with a Cron Trigger, as a safety net behind the inline runs.
 
-## Phase 2.6 — Multi-account switcher
+## Phase 2.6 - Multi-account switcher
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -127,7 +127,7 @@
 | Local + automated verification | **Pass, 2026-12-07** | `npm run check:sizes`, `npm run lint`, `npm run build` and the full `npm test` suite passed. UI suite requires `npm run preview:api` to be running first. Production remains unverified. |
 | Live two-account check | **Not verified here** | Requires an owner-authorized production check; do not infer deployment from source or local tests. |
 
-## Code hygiene — file size policy
+## Code hygiene - file size policy
 
 | Rule | Value |
 | --- | --- |

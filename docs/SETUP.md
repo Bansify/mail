@@ -1,4 +1,4 @@
-# Setup — steps for a human
+# Setup - steps for a human
 
 These are the steps only a person can do: dashboards, DNS, routing and secrets. An agent must
 not run them, and must not ask for live keys in chat.
@@ -73,8 +73,8 @@ If you ever recreate the database, update `database_id` here **and** in `wrangle
 
 Only two secrets exist on Worker `mail`:
 
-1. **`ACCOUNTS_INTERNAL_TOKEN`** — must equal `MAIL_INTERNAL_TOKEN` on the `accounts` Worker.
-2. **`RESEND_API_KEY`** — from Resend (free plan: 3,000 emails/month, 100/day).
+1. **`ACCOUNTS_INTERNAL_TOKEN`** - must equal `MAIL_INTERNAL_TOKEN` on the `accounts` Worker.
+2. **`RESEND_API_KEY`** - from Resend (free plan: 3,000 emails/month, 100/day).
 
 Sending is provider-neutral: `MAIL_SEND_PROVIDER` (`resend` | `cloudflare`) picks the adapter in
 `worker/src/send/`, and `GET /api/health` reports the active one as `send.provider`. Cloudflare
@@ -108,7 +108,7 @@ cp worker/.dev.vars.example worker/.dev.vars
 ```
 
 `worker/.dev.vars` is git-ignored. For a plain browser preview you do not even need real
-secrets — see section 6.
+secrets - see section 6.
 
 ---
 
@@ -137,7 +137,7 @@ Verify:
 curl -s https://mail.bansify.com/api/health
 ```
 
-Expected shape (booleans and counts only — no keys, no values):
+Expected shape (booleans and counts only - no keys, no values):
 
 ```json
 {
@@ -246,11 +246,11 @@ npm install
 cp .env.example .env.local                      # public settings only
 cp worker/.dev.vars.example worker/.dev.vars    # local-only values
 
-# Option A — full preview, real SQLite, no Accounts/Resend needed:
+# Option A - full preview, real SQLite, no Accounts/Resend needed:
 npm run preview:api      # Worker + local D1 on http://127.0.0.1:8787
 npm run dev              # web app on http://localhost:3000 (proxies /api)
 
-# Option B — Wrangler's own local D1:
+# Option B - Wrangler's own local D1:
 npm run worker:dev
 npm run dev
 ```

@@ -71,7 +71,7 @@ const over = rows.filter((r) => r.lines > MAX);
 const warn = rows.filter((r) => r.lines > TARGET && r.lines <= MAX);
 
 console.log(`file size check: ${rows.length} files (hard max ${MAX} lines)`);
-for (const r of over) console.error(`  FAIL  ${String(r.lines).padStart(5)}  ${r.file}  — over the ${MAX}-line hard limit`);
+for (const r of over) console.error(`  FAIL  ${String(r.lines).padStart(5)}  ${r.file}  - over the ${MAX}-line hard limit`);
 
 if (over.length > 0) {
   console.error(`\n${over.length} file(s) over ${MAX} lines. Split by responsibility, keep behaviour identical.`);

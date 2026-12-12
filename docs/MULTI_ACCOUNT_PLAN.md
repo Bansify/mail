@@ -1,14 +1,14 @@
-# Multi-account (Google-style account switcher) — plan
+# Multi-account (Google-style account switcher) - plan
 
 **Goal:** Mail should behave like Google's account switcher. Both accounts that are signed in at
 `accounts.bansify.com` appear in one profile section, with avatars and unread counts, and
-tapping one switches the whole app to that mailbox **in about a second** — no password, no
+tapping one switches the whole app to that mailbox **in about a second** - no password, no
 sign-out, no full page reload wherever we can avoid it.
 
 **Owner summary:** the Accounts app already holds two sign-ins, but only one mailbox is
 visible because Accounts keeps a single session. The work therefore has two halves: first
 Accounts provides multi-session (its prompt is ready), then Mail builds the switcher UI on top.
-Mail's D1 data is already per user, so only the session handling and the UI change — no data
+Mail's D1 data is already per user, so only the session handling and the UI change - no data
 migration.
 
 ---
@@ -23,7 +23,7 @@ keeps one session per browser, so the second login replaced the first from Mail'
 Two consequences worth stating up front:
 
 * This **cannot** be fixed in Mail alone. A per-app account list would mean Mail storing other
-  accounts' credentials — exactly the thing we must never do.
+  accounts' credentials - exactly the thing we must never do.
 * It **does not need a data migration**. Every mail row is already scoped by `username`; switching
   the session simply changes which `username` the queries filter on.
 
@@ -40,11 +40,11 @@ Two consequences worth stating up front:
 | Switcher never shows a dead account | Accounts verifies each slot on every list call |
 
 Deliberate non-goals: no "open both accounts side by side", no per-account window isolation, no
-alias/combined inbox. Keep it simple — owner's standing rule.
+alias/combined inbox. Keep it simple - owner's standing rule.
 
 ## 3. Split of work
 
-### Part A — Accounts repo (blocked on that team/agent)
+### Part A - Accounts repo (blocked on that team/agent)
 
 Full specification: [`ACCOUNTS_AGENT_PROMPT.md`](./ACCOUNTS_AGENT_PROMPT.md). Summary:
 
@@ -58,9 +58,9 @@ Full specification: [`ACCOUNTS_AGENT_PROMPT.md`](./ACCOUNTS_AGENT_PROMPT.md). Su
 **Everything below is blocked until this ships.** Building the Mail UI first would demo a
 switcher that switches nothing.
 
-### Part B — Mail repo (this repo)
+### Part B - Mail repo (this repo)
 
-**B1. Proxy, not CORS** (`worker/src/index.ts`, `worker/src/accounts.ts` — new file)
+**B1. Proxy, not CORS** (`worker/src/index.ts`, `worker/src/accounts.ts` - new file)
 
 The browser never calls Accounts directly. Mail proxies three calls and forwards `Set-Cookie`
 with the existing `takeUpstreamCookies` mechanism from `session.ts`, which already handles cookie
@@ -110,14 +110,14 @@ Rules for B1:
   background; the list request is one round trip.
 * Trigger: the existing avatar in `Sidebar`/`Header`/`MobileDrawer` (already opens `AccountSheet`).
   On mobile it stays a bottom sheet with the grab handle; on desktop it centres.
-* Add an avatar stack (2–3 overlapping circles) next to the trigger when more than one account is
+* Add an avatar stack (2-3 overlapping circles) next to the trigger when more than one account is
   signed in, so it is obvious the switcher exists.
 
 **B4. Instant switch, no reload**
 
 1. `POST /api/mail/accounts/switch` (fast, one round trip).
 2. `resetForAccountSwitch()` clears caches, resets `session` to the new user, sets the tab title.
-3. `loadFolder(currentFolder)` runs immediately, showing skeletons — never the previous account's
+3. `loadFolder(currentFolder)` runs immediately, showing skeletons - never the previous account's
    rows. Target: **under 1s** on a warm client because the list query is indexed and the ETag path
    is already in place.
 4. Full `window.location.reload()` is only a fallback if any fetch fails with 401.
@@ -127,7 +127,7 @@ Rules for B1:
 * Tab title reflects the active account's unread count only (`(3) Bansify Mail`), so a glance at
   the tab never mixes mailboxes.
 * Draft switching: an open compose draft is per account, so it must be closed (not silently
-  carried) on switch, with the confirmation kept to a single `window.confirm` at most — or simply
+  carried) on switch, with the confirmation kept to a single `window.confirm` at most - or simply
   discarded with a toast. Keep it simple: discard + toast "Draft not sent · account switched".
 * `prefers-reduced-motion` respected for the switch animation (already global in `index.css`).
 * Service worker stays out of `/api/*`; nothing about accounts may ever be cached on disk.
@@ -146,10 +146,10 @@ Rules for B1:
 ## 5. Order of work
 
 1. **Accounts Part A** (other repo, other agent). Blocks everything below. ✅ prompt ready.
-2. **B1 + B2** — proxy endpoints + session plumbing, behind the `unsupported` fallback. Verifiable
+2. **B1 + B2** - proxy endpoints + session plumbing, behind the `unsupported` fallback. Verifiable
    with local fixtures before Accounts ships; ships safely to production on its own.
-3. **B3 + B4** — switcher UI and instant switch.
-4. **B5** — polish, then a full pass on mobile and desktop.
+3. **B3 + B4** - switcher UI and instant switch.
+4. **B5** - polish, then a full pass on mobile and desktop.
 5. Live verification with two real accounts at `accounts.bansify.com`, then a walkthrough.
 
 ## 6. Acceptance tests (must all pass before "done")
@@ -158,7 +158,7 @@ Rules for B1:
 `npm test` → 162 tests (16 of them end-to-end UI), plus `npm run lint`, `npm run build` and
 `npx wrangler deploy --dry-run --config worker/wrangler.toml`.
 
-**Update — the sheet is now Accounts' shared widget.** Mail no longer draws its own switcher; it
+**Update - the sheet is now Accounts' shared widget.** Mail no longer draws its own switcher; it
 opens `window.GothwadAccountMenu` (see `docs/MAIL.md`, "The menu itself is Accounts' widget").
 Rows, focus handling and the close animation therefore live in the Accounts repository. The tests
 below drive Mail's integration against a stand-in that implements the same
@@ -166,17 +166,17 @@ below drive Mail's integration against a stand-in that implements the same
 
 | # | Test |
 |---|------|
-| 1 | `tests/ui-switcher.test.tsx` — list, active row, unread pills |
-| 2 | `tests/ui-switcher.test.tsx` — "paint order" (MutationObserver, every frame) |
-| 3 | `worker/test/accounts.test.ts` — 409 → `reauthUrl`; `useAccountsSwitcher` redirects |
-| 4 | `worker/test/accounts.test.ts` — upstream 404 → `unsupported: true` |
-| 5 | `worker/test/accounts.test.ts` — 503 keeps the last known list |
-| 6 | `worker/test/accounts.test.ts` — `add` builds `/signin?add=1&authuser=n+1&next=/u/n+1/` |
-| 7 | `tests/ui-switcher.test.tsx` — signing out the inactive account |
-| 8 | `tests/ui-switcher.test.tsx` — signing out the shown account hops to the promoted one |
-| 9 | `worker/test/accounts.test.ts` — signout of the last slot reports `signedOutAll` |
-| 10 | `tests/ui-switcher.test.tsx` — `Shift+A` opens (under the avatar), `Esc` closes; the fallback sheet is fully keyboard reachable |
-| 11 | `tests/ui-switcher.test.tsx` — anchor hand-off (mobile vs desktop avatar, keyboard) and the fallback's 390×844 / 1440×900 layout contract |
+| 1 | `tests/ui-switcher.test.tsx` - list, active row, unread pills |
+| 2 | `tests/ui-switcher.test.tsx` - "paint order" (MutationObserver, every frame) |
+| 3 | `worker/test/accounts.test.ts` - 409 → `reauthUrl`; `useAccountsSwitcher` redirects |
+| 4 | `worker/test/accounts.test.ts` - upstream 404 → `unsupported: true` |
+| 5 | `worker/test/accounts.test.ts` - 503 keeps the last known list |
+| 6 | `worker/test/accounts.test.ts` - `add` builds `/signin?add=1&authuser=n+1&next=/u/n+1/` |
+| 7 | `tests/ui-switcher.test.tsx` - signing out the inactive account |
+| 8 | `tests/ui-switcher.test.tsx` - signing out the shown account hops to the promoted one |
+| 9 | `worker/test/accounts.test.ts` - signout of the last slot reports `signedOutAll` |
+| 10 | `tests/ui-switcher.test.tsx` - `Shift+A` opens (under the avatar), `Esc` closes; the fallback sheet is fully keyboard reachable |
+| 11 | `tests/ui-switcher.test.tsx` - anchor hand-off (mobile vs desktop avatar, keyboard) and the fallback's 390×844 / 1440×900 layout contract |
 | 12 | `tests/ui-switcher.test.tsx` (web storage) + `tests/assets.test.ts` (SW never caches `/api`) |
 
 Extra coverage: `tests/routing.test.ts` (`/u/n/`, aliases, hash folders, one-shot params,
@@ -209,7 +209,7 @@ Original list, kept for reference:
 8. Sign out of the active account with another one remaining → switches to the most recent
    remaining account instead of a full sign-out.
 9. Sign out of the last account → full sign-out screen, "Sign in" link works.
-10. Keyboard: trigger `a`? (already used for other shortcut — pick an unused one, e.g. `Shift+A`)
+10. Keyboard: trigger `a`? (already used for other shortcut - pick an unused one, e.g. `Shift+A`)
     opens the switcher, `↑/↓` + `Enter` switch accounts, `Esc` closes.
 11. Mobile (390×844) and desktop (1440×900): sheet fully visible, safe-area padding honoured,
     no horizontal scroll, tap targets ≥ 44px.
@@ -222,7 +222,7 @@ Regression: the whole existing suite (`npm test`, 93 tests) stays green, `npm ru
 
 $0. No new Worker, no new D1, no KV, no cron, no polling. Switching is one `POST` plus one list
 `GET`; the per-account unread counts are the same indexed `COUNT(*)` the folder list already runs.
-Free-tier D1 read usage goes up by roughly one extra list query per switch — negligible.
+Free-tier D1 read usage goes up by roughly one extra list query per switch - negligible.
 
 ## 8. Rollback
 

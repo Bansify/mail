@@ -6,7 +6,7 @@
 //   1. there is NO bottom tab bar on a phone. Folder navigation lives in the
 //      drawer, so the bar was deleted (not hidden), and this test would catch it
 //      coming back into the DOM;
-//   2. the phone header is `[hamburger] [search] [avatar]` — the menu outside
+//   2. the phone header is `[hamburger] [search] [avatar]` - the menu outside
 //      and to the LEFT of the search pill, and the same avatar the desktop dock
 //      shows on the RIGHT of it.
 //
@@ -103,7 +103,7 @@ test('archiving a conversation really moves it to Archive', async () => {
   await waitFor(() => text().includes(ARCHIVED), 'inbox loaded');
 
   // Select one conversation through its row avatar (the checkbox), then use the
-  // toolbar's Archive action — the exact path a user takes.
+  // toolbar's Archive action - the exact path a user takes.
   const rowAvatar = [...document.querySelectorAll('main [class*="cursor-pointer"]')]
     .filter((row) => row.textContent?.includes(ARCHIVED))
     .map((row) => row.querySelector('button[aria-label="Select message"]'))

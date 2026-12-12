@@ -273,7 +273,7 @@ export const EmailList: React.FC = () => {
                           </span>
                           {email.snippet && (
                             <span className="hidden sm:inline truncate text-[12px] text-light-outline dark:text-dark-outline">
-                              — {email.snippet}
+                              - {email.snippet}
                             </span>
                           )}
                           {email.attachments.length > 0 && (

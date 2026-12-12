@@ -40,7 +40,7 @@ export default defineConfig(({mode}) => {
         ],
         // One manifest only: public/manifest.json. The plugin's own generator
         // would emit a second, differently-iconed copy at /manifest.webmanifest
-        // while index.html links /manifest.json — two sources of truth for the
+        // while index.html links /manifest.json - two sources of truth for the
         // same install prompt.
         manifest: false,
         workbox: {
@@ -109,7 +109,7 @@ export default defineConfig(({mode}) => {
         },
       },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
+      // Do not modify-file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},

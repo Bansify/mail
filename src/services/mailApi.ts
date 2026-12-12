@@ -49,7 +49,7 @@ export const UNKNOWN_LIMITS: SessionLimits = { dailySendLimit: null, sendRemaini
  *
  * `unread` and `limits` are the optional half: the identity request
  * (`?meta=0`) leaves them `null`, and a second, non-blocking call fills them in
- * through {@link SessionMetaInfo}. `null` always means "not known yet" — never a
+ * through {@link SessionMetaInfo}. `null` always means "not known yet" - never a
  * zero, because "0 unread" would be a claim the app cannot back up.
  */
 export interface SessionInfo {

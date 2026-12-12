@@ -1,4 +1,4 @@
-# Prompt for the Bansify Accounts agent — multi-account sessions
+# Prompt for the Bansify Accounts agent - multi-account sessions
 
 Copy everything below the line into the Accounts agent's session. It is written to be
 self-contained: the Accounts agent only needs its own repo plus this text.
@@ -27,7 +27,7 @@ shows a single mailbox. The fix belongs here, in Accounts, not in each app.
 3. **No new required secrets** and **no manual SQL**. If you need a table, it must self-bootstrap
    on demand from the Worker (same pattern as the existing bootstrap), and it must work on the
    free tier. Prefer storing the list in cookies and adding **no** table at all.
-4. **Cookie-only identity.** No token in `localStorage`/`sessionStorage` — one XSS would leak
+4. **Cookie-only identity.** No token in `localStorage`/`sessionStorage` - one XSS would leak
    every signed-in account at once.
 5. Do not touch `Bansify/mail` or other app repos.
 6. Update `docs/MAIL_INTERNAL.md` (the naming table) and your own `TASK.md` in the same PR.
@@ -117,7 +117,7 @@ Signing in without `add=1` keeps today's behaviour (replace). After success, red
 
 `GET /api/auth/me`, the OAuth endpoints and `/api/internal/usernames/:username` keep their
 current shapes and status codes. `/api/auth/me` may return the extra fields
-`{ "account": { "id": "b" } }` — Mail can use it later, but nothing may depend on it.
+`{ "account": { "id": "b" } }` - Mail can use it later, but nothing may depend on it.
 
 ## Constraints the Mail integration depends on
 
@@ -126,7 +126,7 @@ Mail proxies these calls server-to-server and forwards `Set-Cookie` to the brows
 1. Every response that changes cookies must send them as **individual `Set-Cookie` headers**
    (Mail re-sends them with `getSetCookie()`). No combined header.
 2. Cookie names must match `^gothwad_[a-z_]+=` (Mail only forwards that prefix) and cookie
-   names for slots must match `^gothwad_sess_[a-z]$` — no dots, no uppercase.
+   names for slots must match `^gothwad_sess_[a-z]$` - no dots, no uppercase.
 3. No `__Host-` / `__Secure-` prefixes: Mail forwards the cookies to `.bansify.com`, and
    those prefixes forbid a `Domain` attribute.
 4. Bodies stay small and JSON; no HTML error pages on `/api/*`.
@@ -156,12 +156,12 @@ Ship one PR in the Accounts repo that answers, in its description:
 * a `curl` transcript showing switch from `a` to `b` and back, with `GET /api/auth/me`
   changing identity between the two calls.
 
-When that PR is merged and deployed, Mail's switcher UI can go live immediately — the Mail
+When that PR is merged and deployed, Mail's switcher UI can go live immediately - the Mail
 side is already specified in `MULTI_ACCOUNT_PLAN.md`.
 
 ---
 
-## Addendum — Mail now consumes `web/widget/account-menu.js`
+## Addendum - Mail now consumes `web/widget/account-menu.js`
 
 Mail removed its own account sheet and opens the shared widget instead. The integration was
 written against the live file in `Bansify/accounts@main`, not against a mock, so these are the

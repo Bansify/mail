@@ -1,9 +1,9 @@
-# TASK.md archive — 2026-10-11 and earlier
+# TASK.md archive - 2026-10-11 and earlier
 
 Oldest sessions, kept out of `docs/TASK_ARCHIVE.md` so both files stay under 500 lines.
 Newest first, same format as `TASK.md`.
 
-## 2026-10-11 — Split the two Accounts URLs: server-side vs browser-facing
+## 2026-10-11 - Split the two Accounts URLs: server-side vs browser-facing
 
 **Goal:** Mail's server-to-server call to `https://accounts.gothwadtech.com/api/auth/me`
 cannot work: Cloudflare does not invoke a same-zone Worker that is attached by a Route, so the
@@ -24,7 +24,7 @@ as 503 `accounts_unexpected_response`. Accounts now also answers on the Custom D
   deploy step, checklist).
 - The 503 `accounts_unexpected_response` body now carries `upstreamStatus` and
   `upstreamContentType`, so DevTools shows "Accounts answered 200 text/html" without opening
-  the Worker log. Status and content-type only — no upstream body, no cookie or token value.
+  the Worker log. Status and content-type only - no upstream body, no cookie or token value.
   The `accounts_check_failed ...` log line is unchanged.
 - **Not done on purpose:** the `[[services]]` service-binding option. The owner chose the
   Custom Domain route, so no `ACCOUNTS` binding was added and `session.ts` / `inbound.ts`
@@ -32,24 +32,24 @@ as 503 `accounts_unexpected_response`. Accounts now also answers on the Custom D
   `AUTH_HUB_URL` and keep plain `fetch` as the fallback.
 
 **Verified in this sandbox**
-- `npm run lint` — pass (root + `worker/tsconfig.json`).
-- `npm run test:worker` — **55 pass** (was 48). New: 200 `text/html` → 503 with
+- `npm run lint` - pass (root + `worker/tsconfig.json`).
+- `npm run test:worker` - **55 pass** (was 48). New: 200 `text/html` → 503 with
   `upstreamStatus`/`upstreamContentType` (cookie path, bearer path and 302); a check that the
   body carries no upstream body or cookie value; sign-in links use `AUTH_SIGNIN_URL` while
   `/api/auth/me`, `/api/oauth/userinfo` and the inbound username lookup use `AUTH_HUB_URL`;
   blank/missing `AUTH_SIGNIN_URL` falls back.
 - Mutation-checked: reverting `signinBaseUrl` to `authHubUrl` and deleting the
   `upstreamStatus`/`upstreamContentType` fields fails 6 tests; reverting `accountUrl` fails 1.
-- `npm run test:auth` — 5 pass. `npm run build` — pass.
-- `npx wrangler deploy --dry-run` — bundles cleanly and lists both bindings:
+- `npm run test:auth` - 5 pass. `npm run build` - pass.
+- `npx wrangler deploy --dry-run` - bundles cleanly and lists both bindings:
   `env.AUTH_HUB_URL ("https://api.gothwadtech.com")`,
   `env.AUTH_SIGNIN_URL ("https://accounts.gothwadtech.com")`.
 - Real `wrangler dev` (workerd, port 8787): `GET /api/session` with no cookie returned
   `401 {"error":"unauthenticated", "signinUrl":"https://accounts.gothwadtech.com/signin?choose=1"}`
-  — the sign-in host, not the API host. With a cookie it tried the Custom Domain and, having
+  - the sign-in host, not the API host. With a cookie it tried the Custom Domain and, having
   no outbound route from the sandbox, returned 503 `auth_unavailable` with the log line
   `accounts_check_failed code=auth_unavailable status=none content-type=none`.
-- `npm run test:ui` — **could not run here**: it needs a seeded Mail Supabase mailbox
+- `npm run test:ui` - **could not run here**: it needs a seeded Mail Supabase mailbox
   ("Invoice for October") and a real Accounts session. Confirmed environmental, not a
   regression: the same 4 failures with the same "Timed out waiting for" errors happen on the
   unmodified baseline (verified with `git stash`). No `worker/.dev.vars` or stub was left
@@ -67,24 +67,24 @@ as 503 `accounts_unexpected_response`. Accounts now also answers on the Custom D
 
 ---
 
-## 2026-10-11 — Stop calling every Accounts problem "signed out"
+## 2026-10-11 - Stop calling every Accounts problem "signed out"
 
 **Goal:** Fix "Accounts sent you back to Mail, but Mail could not verify your sign-in".
 Evidence from a real failing browser: the `gothwad_at` cookie IS sent to
 `mail.gothwadtech.com/api/session`, the JWT is fresh, and the 401 body is Mail's own
 `requireSession` body with no `Set-Cookie`. So the cookie handoff worked and the failure was
-in Mail's verification call to Accounts — which Mail collapsed into "signed out" (and from
+in Mail's verification call to Accounts - which Mail collapsed into "signed out" (and from
 there into an endless chooser).
 
 **Done**
 - `worker/src/session.ts`: a 401 from Mail now means **only** "Accounts answered 401/403".
   Everything else Mail cannot read is a 503 with its own code:
-  - `accounts_user_invalid` — Accounts said `authenticated: true` but `user.username` is
+  - `accounts_user_invalid` - Accounts said `authenticated: true` but `user.username` is
     missing or fails `normalizeUsername` (was a 401).
-  - `accounts_unexpected_response` — a 3xx from Accounts (never followed), or a 200 that is
+  - `accounts_unexpected_response` - a 3xx from Accounts (never followed), or a 200 that is
     not Mail's JSON / has no `authenticated` flag, e.g. HTML from a misrouted `/api/*`
     (was a 401).
-  - `auth_unavailable` — network error, timeout, 5xx (unchanged).
+  - `auth_unavailable` - network error, timeout, 5xx (unchanged).
 - One `console.warn` line per failure: code + upstream status + upstream content-type
   (`accounts_check_failed ...`). Cookie values, tokens and response bodies are never logged.
 - `redirect: 'manual'` and the `keepAccountsCookies` / `takeUpstreamCookies` handling are
@@ -101,25 +101,25 @@ there into an endless chooser).
   troubleshooting; `docs/SETUP.md` got the same codes plus the `test:ui` stub expectations.
 
 **Verified in this sandbox**
-- `npm run lint` — pass. `npm run build` — pass (usual Vite `configLoader: 'native'` warning).
-- `npm run test:worker` — 48 tests pass. `npm run test:auth` — 5 tests pass.
+- `npm run lint` - pass. `npm run build` - pass (usual Vite `configLoader: 'native'` warning).
+- `npm run test:worker` - 48 tests pass. `npm run test:auth` - 5 tests pass.
 - Real `wrangler dev` (workerd) with temporary local Accounts/Supabase stubs: `/api/session`
   returned 200 / 401 / 503 `accounts_user_invalid` / 503 `accounts_unexpected_response`
   (HTML and 302) / 503 `auth_unavailable` exactly as the table says, and the Worker log
   showed one `accounts_check_failed` line per failure with no cookie or body content.
-- `npm run test:ui` — 4 tests pass (including the new 503 screen). Stubs and `worker/.dev.vars`
+- `npm run test:ui` - 4 tests pass (including the new 503 screen). Stubs and `worker/.dev.vars`
   were removed afterwards; nothing extra is committed.
 
 **Human verification still needed (production)**
 1. Same browser profile: open `https://accounts.gothwadtech.com/api/auth/me` and check only
    the status, that it is JSON, and `authenticated` / `user.username`. Do not share the body.
-2. Reload `https://mail.gothwadtech.com` — the inbox should load. If not, the `/api/session`
+2. Reload `https://mail.gothwadtech.com` - the inbox should load. If not, the `/api/session`
    status and `error` code name the failing branch (see the table in `docs/MAIL.md`).
 3. Never paste cookie values, JWTs or refresh tokens into a PR, an issue or chat.
 
 ---
 
-## 2026-10-11 — Diagnose the Accounts chooser return loop
+## 2026-10-11 - Diagnose the Accounts chooser return loop
 
 **Goal:** Investigate the report that selecting an already-signed-in Gothwad account returns
 to the Accounts chooser instead of opening Mail.
@@ -149,16 +149,16 @@ to the Accounts chooser instead of opening Mail.
   Mail's redirect URL itself does not need changing.
 
 **Verified**
-- `npm run lint` — pass.
-- `npm run build` — pass (existing Vite `configLoader: 'native'` compatibility warning).
-- `npm run test:auth` — 2 tests pass.
-- `npm run test:worker` — 38 tests pass.
-- `npm run test:ui` — 3 tests pass against temporary local Accounts/Supabase stubs; stubs and
+- `npm run lint` - pass.
+- `npm run build` - pass (existing Vite `configLoader: 'native'` compatibility warning).
+- `npm run test:auth` - 2 tests pass.
+- `npm run test:worker` - 38 tests pass.
+- `npm run test:ui` - 3 tests pass against temporary local Accounts/Supabase stubs; stubs and
   `worker/.dev.vars` were removed. Wrangler emitted its usual optional `Request.cf` warning.
 
 ---
 
-## 2026-10-11 — Separate Mail storage and Accounts API inbound check
+## 2026-10-11 - Separate Mail storage and Accounts API inbound check
 
 **Goal:** Replace the old shared-Supabase `profiles` lookup with a fail-closed Accounts
 endpoint check. The Mail project is now separate from Accounts.
@@ -187,15 +187,15 @@ endpoint check. The Mail project is now separate from Accounts.
 - Confirm the Accounts endpoint with a curl check before enabling Email Routing.
 
 **Verified in this session**
-- `npm run lint` — pass.
-- `npm run build` — pass (Vite printed the existing `configLoader: 'native'` compatibility warning).
-- `npm run test:worker` — 38 tests pass.
-- `npx wrangler deploy --dry-run --config worker/wrangler.toml` — pass; the Accounts token is not a Wrangler var.
-- `npm run test:ui` — 2 smoke tests pass against temporary local Accounts/Supabase stubs.
+- `npm run lint` - pass.
+- `npm run build` - pass (Vite printed the existing `configLoader: 'native'` compatibility warning).
+- `npm run test:worker` - 38 tests pass.
+- `npx wrangler deploy --dry-run --config worker/wrangler.toml` - pass; the Accounts token is not a Wrangler var.
+- `npm run test:ui` - 2 smoke tests pass against temporary local Accounts/Supabase stubs.
   `worker/.dev.vars` and the temporary stub were removed afterward. Wrangler warned that it
   could not fetch optional `Request.cf` metadata in this sandbox; the local Worker still ran.
 
-## 2026-10-10 — Turn the webmail UI into a real app
+## 2026-10-10 - Turn the webmail UI into a real app
 
 **Goal:** Gothwad Mail is a real webmail (no demo data). Sign-in is Gothwad Accounts SSO.
 Backend is a Cloudflare Worker REST API plus an Email Worker for inbound mail, on Supabase

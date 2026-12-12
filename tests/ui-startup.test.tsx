@@ -2,8 +2,8 @@
 // Startup: identity gates the app, metadata never does.
 //
 // The whole point of the session split is that unread badges and the send quota
-// are decoration. These tests hold those two numbers hostage — slow, then
-// failing, then answering for the wrong account — and check that the mailbox
+// are decoration. These tests hold those two numbers hostage - slow, then
+// failing, then answering for the wrong account - and check that the mailbox
 // keeps working, that nothing shows a made-up number, and that a late answer can
 // never repaint another account's strip.
 //

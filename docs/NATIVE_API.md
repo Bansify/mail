@@ -41,7 +41,7 @@ Registration in `Bansify/accounts` (`migrations/0014_first_party_native.sql`):
 
 | Check | Failure |
 | --- | --- |
-| Accounts answers 401/403 | Mail **401 `unauthenticated`** with `signinUrl` — the app may refresh its token |
+| Accounts answers 401/403 | Mail **401 `unauthenticated`** with `signinUrl` - the app may refresh its token |
 | `client_id` **or** `aud` is neither `gothwad-mail` nor `bansify-mail` | **403 `insufficient_scope`** (`requiredClient`) |
 | Scopes (array `scopes` or string `scope`) do not include `mail` | **403 `insufficient_scope`** (`requiredScope`) |
 | Network error, timeout, 3xx, 5xx, HTML or a body Mail cannot read | **503** (`auth_unavailable` / `accounts_unexpected_response`) |
@@ -89,7 +89,7 @@ reach another mailbox. A bad flag value, a query over 200 characters or an unkno
 ```
 
 `{ "folder": "inbox" }` is the same intent in one field; `{ "folder": "trash" }` trashes. Only
-those two targets exist — a message cannot be patched straight into Sent or Drafts (400
+those two targets exist - a message cannot be patched straight into Sent or Drafts (400
 `bad_folder`), and asking for Trash *and* the Inbox in one call is 400 `bad_field`. The web
 client keeps working with `{ isRead?, isStarred?, moveToTrash? }`.
 
@@ -107,7 +107,7 @@ client keeps working with `{ isRead?, isStarred?, moveToTrash? }`.
 
 * 1..100 ids, each a valid UUID; duplicates collapse; anything else is 400 `bad_ids`.
 * One statement, always `WHERE to_username = ? AND id IN (…)`. A valid id from another mailbox
-  changes nothing and is not reported back — the response is only `{ ok: true, updated }`.
+  changes nothing and is not reported back - the response is only `{ ok: true, updated }`.
 * `deleteFromTrash` additionally requires `folder = 'trash'`, exactly like the single-message
   DELETE, and cannot be combined with other actions.
 * No action, an unknown field, or Trash + Inbox together is a 400.
