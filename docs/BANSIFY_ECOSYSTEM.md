@@ -148,7 +148,7 @@ This is a directory, not a full code review. The product roles below come from G
 2. Mail `README.md`/`PLAN.md` previously said there was no restore-from-Trash support, while the Worker API accepts restore-to-Inbox and the Android Mail contract uses it. The web Mail UI still has no visible restore action in the reviewed source. This distinction is now recorded in Mail docs.
 3. Mail `HANDOVER.md` had an October 23 date despite a December 7 UI change in `TASK.md`; refresh its summary and do not treat old test counts or deployment notes as current proof.
 4. Browser README/architecture/roadmap disagree with the reviewed Android source: the source has a real OAuth provider and sync client, while older docs call the account flow a placeholder or future work. Confirm runtime and deployment before claiming the feature is live.
-5. Drive and Browser product naming varies between legacy "Gothwad" and "Bansify" in source/docs. Preserve identifiers, URLs and contracts unless the owning repository has coordinated a rename.
+5. Drive and Browser product naming varies between legacy “Gothwad” and “Bansify” in source/docs. Preserve identifiers, URLs and contracts unless the owning repository has coordinated a rename.
 
 ## How to keep this map useful
 
