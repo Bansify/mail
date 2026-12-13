@@ -223,7 +223,7 @@ implement every requirement in `Bansify/mail` end-to-end, then run all verificat
   `%`/`_`, `unread`, `starred`, `hasAttachment`, `folder=all` (inbox + sent + drafts, never
   trash), folder optional when a search is present, and the unchanged `limit`/`before`.
 - `worker/src/mail-write.ts`: `moveToInbox: true` (or `folder: "inbox"`) restores a trashed
-  message; `folder: 'trash'` trashes; any other folder and any Trash+Inbox conflict is a 400.
+  message; `folder: "trash"` trashes; any other folder and any Trash+Inbox conflict is a 400.
 - `worker/src/mail-actions.ts` (new): `parseBatch` + `batchMessages` (1..100 ids, one scoped
   statement, `deleteFromTrash` limited to Trash rows) and `emptyTrash`.
 - `worker/src/index.ts`: `POST /api/mail/messages/batch` (registered **before** the `/:id`
@@ -470,3 +470,4 @@ not change. `useMail()` contract is untouched.
 **108 pass** (config 10, auth 5, worker 72, d1 15, ui 6), `npm run build` OK
 (304.41 kB / 90.21 kB gzip), preview + `/api/mail/accounts` still fine. `dev-dist/` added to
 `.gitignore`.
+
