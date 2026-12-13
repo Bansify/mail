@@ -12,7 +12,7 @@
 #   MAIL_URL=https://mail.bansify.com
 ENVIRONMENT=development
 ACCOUNTS_INTERNAL_TOKEN=REPLACE_ME
-RESEND_API_KEY=re_REPLACE_ME
+BREVO_API_KEY=xkeysib-REPLACE_ME
 # Local-only sign-in bypass (ignored when ENVIRONMENT=production):
 DEV_AUTH_USERNAME=your_username
 # Allow the Vite dev origin to call the API directly:

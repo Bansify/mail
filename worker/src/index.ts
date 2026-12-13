@@ -65,7 +65,7 @@ async function settingsPayload(env: Env, username: string) {
  *                existing consumers and for anyone wanting one round trip.
  */
 async function handleSession(request: Request, env: Env, config: Config, url: URL): Promise<Response> {
-  const session = await requireSession(request, config);
+  const session = await requireSession(request, config, url);
 
   if (url.searchParams.get('meta') === '0') {
     return json(identityPayload(request, config, session));
@@ -240,7 +240,7 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
       environment: config.isProduction ? 'production' : 'development',
       database,
       configured: configStatus(env, config),
-      // Which outbound provider would send right now ("resend" | "cloudflare"),
+      // Which outbound provider would send right now ("brevo" | "cloudflare"),
       // or null when nothing is configured. A name, never a credential.
       send: { provider: configuredSendProvider(env) },
     });
