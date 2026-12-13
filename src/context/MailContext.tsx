@@ -171,7 +171,16 @@ export const MailProvider: React.FC<{
     [updateUserPreferences]
   );
 
-  const mailbox = useMailbox({ showToast, accountKey: activeId ?? `u${authuser}` });
+  const clearSearch = useCallback(() => {
+    setSearchQuery('');
+    setSearchFilter(EMPTY_FILTER);
+  }, []);
+
+  const mailbox = useMailbox({
+    showToast,
+    accountKey: activeId ?? `u${authuser}`,
+    onClearSearch: clearSearch,
+  });
 
   const compose = useCompose({
     showToast,
@@ -211,6 +220,13 @@ export const MailProvider: React.FC<{
     }
   }, [compose, showToast]);
 
+  // A fresh object here re-ran the accounts effect on every render, which turned
+  // an empty account list into an endless GET /api/mail/accounts loop.
+  const accountsInitial = useMemo(
+    () => ({ activeId, authuser, accounts: initialAccounts, unread: initialUnread ?? {} }),
+    [activeId, authuser, initialAccounts, initialUnread]
+  );
+
   const accounts = useAccountsSwitcher({
     showToast,
     currentFolder: mailbox.currentFolder,
@@ -219,7 +235,7 @@ export const MailProvider: React.FC<{
     onSessionChanged,
     onSwitchAccount,
     accountsWebOrigin,
-    initial: { activeId, authuser, accounts: initialAccounts, unread: initialUnread ?? {} },
+    initial: accountsInitial,
   });
 
   const applyUnread = accounts.applyUnread;

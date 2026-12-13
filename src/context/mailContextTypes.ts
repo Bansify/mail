@@ -188,7 +188,8 @@ export interface MailContextType {
   /** Signs every account out; the session check then sends the browser away. */
   signOutAllAccounts: () => Promise<void>;
   /** Link to Accounts' sign-in page in "add another account" mode. */
-  addAccountUrl: string;
+  /** Null when all five slots are signed in. */
+  addAccountUrl: string | null;
 
   // Notifications
   toast: ToastInfo | null;

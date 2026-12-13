@@ -49,7 +49,7 @@ interface RawAccount {
 }
 
 /** Accounts' hard cap: six signed-in accounts per browser. */
-export const MAX_ACCOUNTS = 6;
+export const MAX_ACCOUNTS = 5;
 const SLOT_RE = /^[a-f]$/;
 
 function text(value: unknown): string {

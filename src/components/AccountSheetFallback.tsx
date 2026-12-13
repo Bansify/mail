@@ -15,7 +15,7 @@ export interface AccountSheetFallbackProps {
   activeId: string | null;
   unread: Record<string, number>;
   accountUrl: string;
-  addAccountUrl: string;
+  addAccountUrl: string | null;
   theme: 'light' | 'dark';
   reason: string | null;
   onClose: () => void;
@@ -149,15 +149,21 @@ export const AccountSheetFallback: React.FC<AccountSheetFallbackProps> = (props)
           })}
         </ul>
 
-        <a
-          href={props.addAccountUrl}
-          className="mt-1 flex min-h-[52px] items-center gap-3 rounded-full px-2 text-sm font-medium text-neutral-800 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#2a2a2a]"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-neutral-400 text-neutral-600 dark:text-neutral-300">
-            <Plus className="h-4 w-4" />
-          </span>
-          Add another account
-        </a>
+        {props.addAccountUrl ? (
+          <a
+            href={props.addAccountUrl}
+            className="mt-1 flex min-h-[52px] items-center gap-3 rounded-full px-2 text-sm font-medium text-neutral-800 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#2a2a2a]"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-neutral-400 text-neutral-600 dark:text-neutral-300">
+              <Plus className="h-4 w-4" />
+            </span>
+            Add another account
+          </a>
+        ) : (
+          <p className="mt-1 px-2 py-3 text-xs text-neutral-500 dark:text-neutral-400">
+            Five accounts are already signed in. Sign one out to add another.
+          </p>
+        )}
 
         {accounts.length > 1 && (
           <button

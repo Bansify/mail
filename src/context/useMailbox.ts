@@ -20,6 +20,7 @@ export function hasServerSearchCriteria(query: string, filter: SearchFilterOptio
       filter.from.trim() ||
       filter.to.trim() ||
       filter.subject.trim() ||
+      filter.hasAttachment ||
       filter.unreadOnly ||
       filter.starredOnly
   );
@@ -28,9 +29,12 @@ export function hasServerSearchCriteria(query: string, filter: SearchFilterOptio
 export function useMailbox({
   showToast,
   accountKey,
+  onClearSearch,
 }: {
   showToast: (message: string, action?: { label: string; onClick: () => void }) => void;
   accountKey: string;
+  /** Called when the user opens a folder, so search state can be reset. */
+  onClearSearch?: () => void;
 }) {
   const [emails, setEmails] = useState<EmailMessage[]>([]);
   const [isLoadingEmails, setIsLoadingEmails] = useState(false);
@@ -162,6 +166,7 @@ export function useMailbox({
           subject: filter.subject,
           unread: filter.unreadOnly,
           starred: filter.starredOnly,
+          hasAttachment: filter.hasAttachment,
         });
         if (seq !== loadSeqRef.current) return;
         nextCursorRef.current = res.nextBefore;
@@ -221,6 +226,7 @@ export function useMailbox({
             subject: search.filter.subject,
             unread: search.filter.unreadOnly,
             starred: search.filter.starredOnly,
+            hasAttachment: search.filter.hasAttachment,
           })
         : await mailApi.listMessages(currentFolder, { limit: PAGE_SIZE, before: cursor });
       if (seq !== loadSeqRef.current) return;
@@ -249,12 +255,16 @@ export function useMailbox({
   }, [emails, isLoadingEmails, hasMore, currentFolder, showToast]);
 
   const setCurrentFolder = useCallback((folder: EmailFolder) => {
+    // Clearing the ref alone was not enough: the search text stayed in context,
+    // so the debounced search effect fired again and replaced the folder view
+    // with `folder=all` results about 240 ms later.
     activeSearchRef.current = null;
+    onClearSearch?.();
     setCurrentFolderState(folder);
     setSelectedEmailId(null);
     setSelectedIds([]);
     writeFolderToUrl(folder);
-  }, []);
+  }, [onClearSearch]);
 
   const fetchAndCacheMessage = useCallback(
     async (id: string): Promise<EmailMessage | null> => {

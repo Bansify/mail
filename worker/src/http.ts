@@ -57,7 +57,10 @@ export function corsHeaders(origin: string | null, config: Config): Record<strin
     'access-control-allow-origin': origin,
     'access-control-allow-credentials': 'true',
     'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'access-control-allow-headers': 'content-type, authorization',
+    // The account slot and conditional GET headers are sent by the browser, so a
+    // preflight that omits them blocks the real request.
+    'access-control-allow-headers':
+      'content-type, authorization, x-bansify-authuser, x-gothwad-authuser, if-none-match',
     'access-control-max-age': '600',
     vary: 'Origin',
   };

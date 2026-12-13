@@ -19,7 +19,7 @@ import type { EmailFolder } from '../types/email';
 export const AUTHUSER_HEADER = 'X-Gothwad-Authuser';
 /** The renamed spelling of the same header. Sent alongside, never instead. */
 export const AUTHUSER_HEADER_ALIAS = 'X-Bansify-Authuser';
-export const MAX_AUTHUSER = 5;
+export const MAX_AUTHUSER = 4;
 
 const FOLDERS: readonly EmailFolder[] = ['inbox', 'starred', 'sent', 'drafts', 'archive', 'spam', 'trash'];
 

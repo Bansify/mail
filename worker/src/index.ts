@@ -285,8 +285,15 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
 
   if (path === '/api/mail/accounts/add' && method === 'GET') {
     const session = await requireSession(request, config);
-    const requested = authUserFromRequest(request);
-    const nextIndex = requested && /^\d$/.test(requested) ? Math.min(Number(requested) + 1, 5) : undefined;
+    // Two different meanings arrive here:
+    //   ?authuser=N          the caller already picked the first free slot -> use N
+    //   X-*-Authuser: N      the slot this tab shows -> the new account is N + 1
+    // Adding one to the query slot was the bug: the caller asked for 1 and landed on 2.
+    const fromQuery = url.searchParams.get('authuser')?.trim() ?? '';
+    const fromHeader = authUserFromRequest(request);
+    let nextIndex: number | undefined;
+    if (/^[0-4]$/.test(fromQuery)) nextIndex = Number(fromQuery);
+    else if (fromHeader && /^[0-4]$/.test(fromHeader)) nextIndex = Math.min(Number(fromHeader) + 1, 4);
     return addAccountResponse(config, session, nextIndex);
   }
 
