@@ -20,6 +20,7 @@
 
 import type { Env } from './config';
 import { deleteObjectsForMessages, deleteObjectsForWhere } from './attachment-cleanup';
+import { purgeStaleStaging } from './compose-attachments';
 import type { Db } from './db';
 
 export const RETENTION_OPTIONS = [500, 1500, 0] as const;
@@ -233,6 +234,9 @@ export async function enforceRetention(env: Env, db: Db, username: string): Prom
 
   // Rule D: enforce fair-use storage quota across all retention limits.
   trimmed += await enforceQuota(env, db, username, settings.quotaBytes);
+
+  // Rule E: staged compose uploads older than a day are abandoned files.
+  await purgeStaleStaging(env, db, username).catch(() => console.error('staging_purge_failed'));
 
   await db.run(
     'DELETE FROM mail_meta WHERE to_username = ? AND message_id NOT IN (SELECT id FROM mail_messages WHERE to_username = ?)',

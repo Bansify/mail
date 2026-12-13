@@ -76,9 +76,10 @@ If a gate could not run, say so plainly in the reply and in the PR. Never write
    read before the rows are deleted.
 3. **Legacy rows:** attachments received before B2 have no `id`/`key`. The
    reader labels them honestly. No backfill is planned.
-4. **Draft attachments:** a saved draft keeps its text but drops the staged
-   files. Decide whether drafts persist `attachmentIds` or simply drop the chips
-   on save, before the compose flow is called finished.
+4. **Draft attachments:** answered. A draft stores its staged ids in
+   `attachments` (with `id`, no `key`), reopening it restores the chips, and
+   discarding or sending the draft deletes the staged objects. Staged uploads
+   older than 24 hours are purged by retention.
 
 ## Working agreement with the owner
 

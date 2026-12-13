@@ -12,6 +12,7 @@ import {
   errorResponse,
   HttpError,
   json,
+  assertSafeDelete,
   assertSafeWrite,
   checkRateLimit,
   readJson,
@@ -344,8 +345,9 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
     }
 
     if (kind === 'drafts' && method === 'DELETE') {
-      assertSafeWrite(request, config);
-      await mail.deleteDraft(await Db.from(env), session.username, id);
+      // No body on a delete, so only the origin check applies.
+      assertSafeDelete(request, config);
+      await mail.deleteDraft(env, await Db.from(env), session.username, id);
       return json({ ok: true });
     }
   }

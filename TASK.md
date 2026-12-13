@@ -25,7 +25,7 @@ Updated every session. Newest first.
 - Worker suite: **165 tests pass**, including 5 in `compose-attachments.test.ts` and 3 in `attachment-cleanup.test.ts`, run with a temporary `sql.js` shim (Node 20 lacks `node:sqlite`; the shim is not committed).
 - **Not run here:** `npm run build` (Vite dies with a WebAssembly out-of-memory error in the 1.6 GB sandbox), `npm run test:d1`, `npm run test:ui`.
 
-**Known gap:** a saved draft keeps its text but not its staged files. Drafts need the same staging ids persisted before the compose flow is complete.
+**Drafts and abandoned files (same session):** a draft now stores its staged attachment ids, so reopening it shows the chips again; discarding or sending the draft deletes the staged objects. Retention also purges staged uploads older than 24 hours, so an abandoned compose window cannot pin bytes in the bucket. `deleteDraft` takes `env` as its first argument, and the draft DELETE route uses the bodyless origin guard (`assertSafeDelete`) because that request carries no body.
 
 ## 2026-12-13 — Backblaze B2 attachments: inbound storage and authenticated download (PR 1 of 3)
 

@@ -131,3 +131,81 @@ test('a batch permanent delete clears the files for its ids', async () => {
   assert.equal(response.status, 200);
   assert.equal(b2.objects.has(key), false, 'the object outlived the deleted row');
 });
+
+/** Stage one file through the real route and return its id. */
+async function stage(name: string, body = 'hello'): Promise<{ id: string; key: string }> {
+  const worker = (await import('../src/index.ts')).default;
+  const form = new FormData();
+  form.append('file', new File([new TextEncoder().encode(body)], name, { type: 'text/plain' }));
+  const response = await worker.fetch(
+    authed('/api/mail/attachments', { method: 'POST', origin: 'https://mail.test', body: form }),
+    h.env,
+  );
+  assert.equal(response.status, 201, `stage failed: ${await response.clone().text()}`);
+  const parsed = (await response.json()) as { attachment: { id: string } };
+  const db = await Db.from(h.env);
+  const row = await db.first<{ object_key: string }>(
+    'SELECT object_key FROM mail_attachment_uploads WHERE id = ?',
+    parsed.attachment.id,
+  );
+  return { id: parsed.attachment.id, key: String(row?.object_key) };
+}
+
+test('a draft keeps its staged attachments, and discarding it frees the bytes', async () => {
+  const b2 = stubWithBucket();
+  h.stub = b2.stub;
+  const env = b2Env();
+
+  const staged = await stage('plan.txt');
+  b2.objects.set(staged.key, { bytes: new TextEncoder().encode('hello'), type: 'text/plain' });
+
+  const worker = (await import('../src/index.ts')).default;
+  const saved = await worker.fetch(
+    authed('/api/mail/drafts', writeInit('POST', {
+      to: ['bob@example.org'],
+      subject: 'Draft with file',
+      body: 'See attached',
+      attachmentIds: [staged.id],
+    })),
+    env,
+  );
+  assert.equal(saved.status, 200, `draft save failed: ${await saved.clone().text()}`);
+  const draft = (await saved.json()) as { message: { id: string; attachments: Array<{ id: string; key?: string; name: string }> } };
+  assert.equal(draft.message.attachments.length, 1);
+  assert.equal(draft.message.attachments[0].id, staged.id);
+  assert.equal(draft.message.attachments[0].key, undefined, 'a draft must not claim a permanent key');
+  assert.equal(draft.message.attachments[0].name, 'plan.txt');
+
+  // Discarding the draft removes the staged object and its row.
+  const discarded = await worker.fetch(
+    authed(`/api/mail/drafts/${encodeURIComponent(draft.message.id)}`, { method: 'DELETE', origin: 'https://mail.test' }),
+    env,
+  );
+  assert.equal(discarded.status, 200);
+  assert.equal(b2.objects.has(staged.key), false, 'the staged object outlived the draft');
+  const db = await Db.from(env);
+  const left = await db.first<{ n: number }>('SELECT COUNT(*) AS n FROM mail_attachment_uploads WHERE id = ?', staged.id);
+  assert.equal(Number(left?.n ?? 0), 0);
+});
+
+test('staged uploads left alone for a day are purged with their objects', async () => {
+  const b2 = stubWithBucket();
+  h.stub = b2.stub;
+  const env = b2Env();
+
+  const fresh = await stage('fresh.txt');
+  const stale = await stage('stale.txt');
+  b2.objects.set(stale.key, { bytes: new TextEncoder().encode('old'), type: 'text/plain' });
+
+  const db = await Db.from(env);
+  const old = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+  await db.run('UPDATE mail_attachment_uploads SET created_at = ? WHERE id = ?', old, stale.id);
+
+  await enforceRetention(env, db, 'alice');
+
+  assert.equal(b2.objects.has(stale.key), false, 'the abandoned object survived retention');
+  const staleRow = await db.first<{ n: number }>('SELECT COUNT(*) AS n FROM mail_attachment_uploads WHERE id = ?', stale.id);
+  assert.equal(Number(staleRow?.n ?? 0), 0);
+  const freshRow = await db.first<{ n: number }>('SELECT COUNT(*) AS n FROM mail_attachment_uploads WHERE id = ?', fresh.id);
+  assert.equal(Number(freshRow?.n ?? 0), 1, 'a fresh upload must survive');
+});
