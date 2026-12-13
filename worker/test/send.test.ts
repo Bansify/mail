@@ -1,4 +1,4 @@
-// Sending through Resend: daily cap, Sent copy, draft cleanup.
+// Sending through Brevo: daily cap, Sent copy, draft cleanup.
 //
 // Split out of worker.test.ts so no test file grows past a few hundred
 // lines; the harness in helpers.ts is shared. Run: npm run test:worker
@@ -25,7 +25,7 @@ import {
   inboundMessage,
   makeEnv,
   ACCOUNTS_TOKEN,
-  RESEND_KEY,
+  BREVO_KEY,
   parsePatch,
   type Seen,
   type Stub,
@@ -33,19 +33,19 @@ import {
 } from './helpers.ts';
 
 // ---------------------------------------------------------------------------
-// Send (Resend h.stub)
+// Send (Brevo h.stub)
 // ---------------------------------------------------------------------------
 
-test('send without a Resend key returns a clear 503 and sends nothing', async () => {
+test('send without a Brevo key returns a clear 503 and sends nothing', async () => {
   h.stub = fullStub;
-  h.env = makeEnv({ RESEND_API_KEY: undefined });
+  h.env = makeEnv({ BREVO_API_KEY: undefined });
   const res = await worker.fetch(
     authed('/api/mail/send', writeInit('POST', { to: ['bob@example.com'], subject: 'Hi', body: 'Hello' })),
     h.env
   );
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, 'sending_not_configured');
-  assert.equal(h.seen.filter((s) => s.url.host === 'api.resend.com').length, 0);
+  assert.equal(h.seen.filter((s) => s.url.host === 'api.brevo.com').length, 0);
 });
 
 test('send uses username@APP_DOMAIN, saves a gzipped Sent copy and removes the draft', async () => {
@@ -71,15 +71,15 @@ test('send uses username@APP_DOMAIN, saves a gzipped Sent copy and removes the d
   assert.equal(body.saved, true);
   assert.equal(body.remainingToday, 1);
 
-  const resend = h.seen.find((s) => s.url.host === 'api.resend.com');
-  const payload = JSON.parse(resend?.body || '{}');
-  assert.equal(payload.from, 'alice@bansify.com');
-  assert.deepEqual(payload.to, ['bob@example.com']);
-  assert.deepEqual(payload.cc, ['carol@example.com']);
+  const brevo = h.seen.find((s) => s.url.host === 'api.brevo.com');
+  const payload = JSON.parse(brevo?.body || '{}');
+  assert.equal(payload.sender.email, 'alice@bansify.com');
+  assert.deepEqual(payload.to, [{ email: 'bob@example.com' }]);
+  assert.deepEqual(payload.cc, [{ email: 'carol@example.com' }]);
   assert.equal(payload.subject.includes('\n'), false, 'no header injection via subject');
-  assert.equal(payload.html.includes('<b>'), false, 'user text is HTML-escaped');
-  assert.equal(resend?.headers.get('authorization'), `Bearer ${RESEND_KEY}`);
-  assert.equal(resend?.url.href.includes(RESEND_KEY), false, 'the key never goes in a URL');
+  assert.equal(payload.htmlContent.includes('<b>'), false, 'user text is HTML-escaped');
+  assert.equal(brevo?.headers.get('api-key'), BREVO_KEY);
+  assert.equal(brevo?.url.href.includes(BREVO_KEY), false, 'the key never goes in a URL');
 
   assert.equal(await countRows("folder = 'sent' AND is_read = 1"), 1, 'a Sent copy exists');
   assert.equal(await countRows('id = ?', draftId), 0, 'the draft is cleaned up');
@@ -89,7 +89,7 @@ test('send uses username@APP_DOMAIN, saves a gzipped Sent copy and removes the d
   assert.equal(detail.message.bodyText, 'Hello <b>there</b>');
 });
 
-test('send stops at the daily limit with 429 and does not call Resend', async () => {
+test('send stops at the daily limit with 429 and does not call Brevo', async () => {
   h.stub = fullStub;
   h.env = makeEnv({ DAILY_SEND_LIMIT: '1' });
   await seedMessage({ folder: 'sent', daysAgo: 0 });
@@ -100,7 +100,7 @@ test('send stops at the daily limit with 429 and does not call Resend', async ()
   );
   assert.equal(res.status, 429);
   assert.equal((await res.json()).error, 'daily_limit');
-  assert.equal(h.seen.filter((s) => s.url.host === 'api.resend.com').length, 0);
+  assert.equal(h.seen.filter((s) => s.url.host === 'api.brevo.com').length, 0);
 });
 
 test('send validates recipients and refuses an empty recipient list', async () => {
@@ -117,5 +117,5 @@ test('send validates recipients and refuses an empty recipient list', async () =
     h.env
   );
   assert.equal(bad.status, 400);
-  assert.equal(h.seen.filter((s) => s.url.host === 'api.resend.com').length, 0);
+  assert.equal(h.seen.filter((s) => s.url.host === 'api.brevo.com').length, 0);
 });
