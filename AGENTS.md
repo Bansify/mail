@@ -26,7 +26,7 @@ Bansify Mail is a webmail app for `username@APP_DOMAIN` addresses.
   it to `gothwad-mail` (or `bansify-mail` after an Accounts-side rename) **and** it carries the
   `mail` scope (otherwise 403 `insufficient_scope`); see `docs/NATIVE_API.md`.
 
-Read `docs/MAIL.md` for how it works, `docs/SETUP.md` for the human setup steps, and `docs/BANSIFY_ECOSYSTEM.md` before changing a cross-repository integration. The ecosystem map is a dated source snapshot, not a substitute for the owning repository's current contract or live deployment verification.
+Read `docs/AGENT_NOTES.md` for the decisions still in force, the gates that must pass, and the open questions, and `docs/MAIL.md` for how it works, `docs/SETUP.md` for the human setup steps, and `docs/BANSIFY_ECOSYSTEM.md` before changing a cross-repository integration. The ecosystem map is a dated source snapshot, not a substitute for the owning repository's current contract or live deployment verification.
 
 ## Hard rules (from the project owner)
 
