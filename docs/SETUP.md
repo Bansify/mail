@@ -19,7 +19,7 @@ and `re_...` with your own values.
 | `MAIL_URL` | `https://mail.bansify.com` | `wrangler.toml` `[vars]` (public) |
 | D1 database | `mail` (binding `DB`) | `wrangler.toml` `[[d1_databases]]` (public) |
 | `ACCOUNTS_INTERNAL_TOKEN` | Same value as Accounts' `MAIL_INTERNAL_TOKEN` | **secret** |
-| `RESEND_API_KEY` | `re_...` | **secret** |
+| `BREVO_API_KEY` | `xkeysib-...` | **secret** |
 
 `AUTH_HUB_URL` is the base for **every server-side Accounts call** (`/api/auth/me`,
 `/api/oauth/userinfo`, `/api/internal/usernames/:username`), so it must be a host that reaches
@@ -74,9 +74,10 @@ If you ever recreate the database, update `database_id` here **and** in `wrangle
 Only two secrets exist on Worker `mail`:
 
 1. **`ACCOUNTS_INTERNAL_TOKEN`** - must equal `MAIL_INTERNAL_TOKEN` on the `accounts` Worker.
-2. **`RESEND_API_KEY`** - from Resend (free plan: 3,000 emails/month, 100/day).
+2. **`BREVO_API_KEY`** - from Brevo (free plan: 300 emails/day), after `APP_DOMAIN` is
+   authenticated there (SPF/DKIM records in the domain's Cloudflare DNS).
 
-Sending is provider-neutral: `MAIL_SEND_PROVIDER` (`resend` | `cloudflare`) picks the adapter in
+Sending is provider-neutral: `MAIL_SEND_PROVIDER` (`brevo` | `cloudflare`) picks the adapter in
 `worker/src/send/`, and `GET /api/health` reports the active one as `send.provider`. Cloudflare
 Email Sending needs the Workers Paid plan and is not enabled here. Every option, plus the SPF /
 DKIM / DMARC records any provider needs, is in [SENDING.md](SENDING.md).
@@ -96,7 +97,7 @@ List only the secret *names* (safe to paste):
 npm run worker:secrets:list
 ```
 
-Expected: `ACCOUNTS_INTERNAL_TOKEN`, `RESEND_API_KEY`.
+Expected: `ACCOUNTS_INTERNAL_TOKEN`, `BREVO_API_KEY`.
 
 `SUPABASE_SERVICE_ROLE_KEY` is gone. If the deployed Worker still shows it, delete it in the
 dashboard (leftover only; the code no longer reads it).
@@ -146,7 +147,7 @@ Expected shape (booleans and counts only - no keys, no values):
   "engine": "cloudflare-d1-native",
   "environment": "production",
   "database": { "bound": true, "ready": true, "tables": 2 },
-  "configured": { "d1Binding": true, "accountsInternalToken": true, "resendApiKey": true }
+  "configured": { "d1Binding": true, "accountsInternalToken": true, "brevoApiKey": true }
 }
 ```
 
@@ -246,7 +247,7 @@ npm install
 cp .env.example .env.local                      # public settings only
 cp worker/.dev.vars.example worker/.dev.vars    # local-only values
 
-# Option A - full preview, real SQLite, no Accounts/Resend needed:
+# Option A - full preview, real SQLite, no Accounts/Brevo needed:
 npm run preview:api      # Worker + local D1 on http://127.0.0.1:8787
 npm run dev              # web app on http://localhost:3000 (proxies /api)
 
@@ -256,7 +257,7 @@ npm run dev
 ```
 
 `preview:api` (`tools/dev-server.mjs`) runs the real Worker against `node:sqlite` through
-`tools/local-d1.mjs`, seeds a small local mailbox, fakes Resend, and fakes Accounts only for
+`tools/local-d1.mjs`, seeds a small local mailbox, fakes Brevo, and fakes Accounts only for
 cookie-based requests. Requests without any cookie use `DEV_AUTH_USERNAME`, so the browser
 preview opens straight into the inbox. Nothing leaves your machine.
 
@@ -296,7 +297,7 @@ After the D1 version is live and verified:
 
 - [ ] D1 database `mail` exists; `wrangler.toml` has binding `DB`, `database_name = "mail"`,
       and the real UUID `87854cea-7feb-46f3-ab99-2a2137f31105`
-- [ ] Worker `mail` has exactly two secrets: `ACCOUNTS_INTERNAL_TOKEN`, `RESEND_API_KEY`
+- [ ] Worker `mail` has exactly two secrets: `ACCOUNTS_INTERNAL_TOKEN`, `BREVO_API_KEY`
 - [ ] `ACCOUNTS_INTERNAL_TOKEN` equals Accounts' `MAIL_INTERNAL_TOKEN`
 - [ ] `AUTH_HUB_URL = https://api.bansify.com`, `AUTH_SIGNIN_URL = https://accounts.bansify.com`
 - [ ] `GET /api/health` → `database.ready: true`, all three `configured` booleans `true`
