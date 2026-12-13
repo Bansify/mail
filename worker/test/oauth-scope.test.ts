@@ -31,7 +31,7 @@ import {
 function userinfoStub(body: Record<string, unknown>): Stub {
   return (s) => {
     if (s.url.pathname === '/api/oauth/userinfo') return Response.json(body);
-    if (s.url.host === 'api.resend.com') return Response.json({ id: 're_bearer' });
+    if (s.url.host === 'api.brevo.com') return Response.json({ messageId: 'brevo_bearer' });
     return new Response('x', { status: 599 });
   };
 }
@@ -114,7 +114,7 @@ test('a bearer caller can send, with no Cookie and no Origin header', async () =
   assert.equal(res.status, 201, 'a bearer request is not CSRF-able, so no Origin is required');
   const body = await res.json();
   assert.equal(body.sent, true);
-  assert.equal(h.seen.filter((s) => s.url.host === 'api.resend.com').length, 1);
+  assert.equal(h.seen.filter((s) => s.url.host === 'api.brevo.com').length, 1);
 });
 
 test('the legacy space-separated scope string is accepted too', async () => {
