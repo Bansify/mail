@@ -18,6 +18,6 @@
 3. **Authenticated Download Route (`worker/src/index.ts`)**
    - `GET /api/mail/messages/:id/attachments/:attId` verifies the user session + `to_username = session.username`, streams from R2 with `Content-Disposition: attachment` (or `inline` for safe image MIME types + `X-Content-Type-Options: nosniff`).
 4. **Outbound Compose (`src/components/ComposeModal.tsx` & `worker/src/send/`)**
-   - Add file picker + draft attachment staging in R2, enforce size caps, and pass attachment payloads to `sendViaResend` / `sendViaCloudflare`.
+   - Add file picker + draft attachment staging in R2, enforce size caps, and pass attachment payloads to `sendViaBrevo` / `sendViaCloudflare`.
 5. **Cleanup on Purge (`worker/src/retention.ts`, `worker/src/mail-actions.ts`)**
    - Delete referenced R2 objects whenever `deleteTrashed`, `emptyTrash`, or `enforceRetention` permanently removes rows.

@@ -39,7 +39,7 @@ Read `docs/MAIL.md` for how it works, `docs/SETUP.md` for the human setup steps,
    `AUTH_SIGNIN_URL`, `MAIL_URL`. The D1 database id and name are not secrets and live in
    `wrangler.toml`. Fallback defaults may contain `bansify.com`.
 3. **Never commit real keys.** `.env.example` and `wrangler` examples hold placeholders
-   only. Only two Worker secrets exist: `ACCOUNTS_INTERNAL_TOKEN` and `RESEND_API_KEY`. They
+   only. Only two Worker secrets exist: `ACCOUNTS_INTERNAL_TOKEN` and `BREVO_API_KEY`. They
    go in with `wrangler secret put` (or `npm run worker:secrets`) or the dashboard as type
    **Secret**. Never ask the user to paste a live key or password into chat.
 4. **Browser never calls D1 or a mail provider.** The browser only calls same-origin `/api/*`. D1 is
