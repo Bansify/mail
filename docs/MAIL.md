@@ -9,7 +9,7 @@ Browser ──► mail.bansify.com
                               ├─► Accounts: who is signed in?   AUTH_HUB_URL/api/auth/me
                               ├─► Cloudflare D1 (`mail` DB)     mail_settings + mail_messages
                               └─► outbound provider             outbound mail
-                                  (Resend or Cloudflare, docs/SENDING.md)
+                                  (Brevo or Cloudflare, docs/SENDING.md)
 
 Internet mail ──► Email Routing (catch-all) ──► Mail Worker email()
                                                    ├─► Accounts username endpoint
@@ -19,7 +19,7 @@ Internet mail ──► Email Routing (catch-all) ──► Mail Worker email()
 - The **browser** never has a mail-provider key and never talks to D1. It only calls `/api/*`
   on the same origin.
 - The **Mail Worker** is the only place that holds secrets. Only two exist:
-  `ACCOUNTS_INTERNAL_TOKEN` and the outbound provider key (`RESEND_API_KEY` today).
+  `ACCOUNTS_INTERNAL_TOKEN` and the outbound provider key (`BREVO_API_KEY` today).
 - **Accounts** is the source of truth for who is signed in. Mail never stores passwords and
   never makes its own login. Mail has its own D1 database (`mail`) and never reads the
   Accounts database.
@@ -211,7 +211,7 @@ All JSON. Everything except `/api/health` needs a signed-in session.
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/api/health` | Liveness, no auth. Reports `engine: "cloudflare-d1-native"`, `database: { bound, ready, tables }` (live query on `sqlite_master`) and `configured` booleans (`d1Binding`, `accountsInternalToken`, `resendApiKey`). Never prints a key or a URL. |
+| GET | `/api/health` | Liveness, no auth. Reports `engine: "cloudflare-d1-native"`, `database: { bound, ready, tables }` (live query on `sqlite_master`) and `configured` booleans (`d1Binding`, `accountsInternalToken`, `brevoApiKey`). Never prints a key or a URL. |
 | GET | `/api/session?meta=0` | **Identity only** (what the app boots with): `{ authenticated, user { username, email, name, firstName, lastName, avatarUrl }, authuser, activeId, accounts[], accountUrl, accountsWebOrigin, meta: false, unread: null, limits: null }`. No D1 access at all. |
 | GET | `/api/session/meta` | **Deferred metadata**: `{ authenticated, meta: true, authuser, unread: { username: count } \| null, limits { dailySendLimit, sendRemainingToday: number \| null } }`. `null` means "not known", never a zero. Reaching D1 here cannot delay the shell. |
 | GET | `/api/session` | Combined response, kept for existing consumers: identity + `meta: true`, `unread`, `limits`. The web app no longer uses it on boot. |
@@ -479,7 +479,7 @@ The Worker also returns the raw HTML. The iframe is the protection, not the serv
 `tools/local-d1.mjs` wraps Node 22's built-in `node:sqlite` (`DatabaseSync`) as a
 `D1Database`-shaped object. Tests therefore run **real** SQLite (CHECK constraints, indexes,
 BLOBs) with zero NPM packages and no database mock. `tools/dev-server.mjs` runs the real Worker
-against that adapter and fakes only Resend + Accounts, so the full UI can be previewed
+against that adapter and fakes only Brevo + Accounts, so the full UI can be previewed
 locally.
 
 ## Why some choices were made

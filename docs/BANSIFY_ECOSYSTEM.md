@@ -71,7 +71,7 @@ The revision identifiers are provenance, not promises that these are still the l
 - Web app: React/Vite PWA in `src/`. Same-origin `/api/*` calls go to the Mail Cloudflare Worker in `worker/`.
 - Data: Mail-owned Cloudflare D1 database `mail`, accessed only by the Worker. It does not read Accounts D1. Message ownership is scoped by username.
 - Identity: cookie SSO for the web app via Accounts `/api/auth/me`; OAuth bearer verification for native clients via Accounts `/api/oauth/userinfo`. Inbound recipient existence is verified with Accounts `/api/internal/usernames/:username` using the shared internal secret. Never infer a valid user when that lookup fails.
-- Email body data and retention belong to Mail. Outbound provider is pluggable (Resend default; Cloudflare Email Sending optional); inbound uses Cloudflare Email Routing. Attachments currently retain metadata, not bytes.
+- Email body data and retention belong to Mail. Outbound provider is pluggable (Brevo default; Cloudflare Email Sending optional); inbound uses Cloudflare Email Routing. Attachments currently retain metadata, not bytes.
 - Android client is a separate repository, [Bansify/mailapp](https://github.com/Bansify/mailapp), package `com.bansify.mail`. It uses Accounts OAuth/PKCE and the Mail Worker REST API; it is not built from this repository's `android/` directory, which contains the web app's wrapper/TWA configuration.
 - Mail's integration docs: [`MAIL.md`](MAIL.md), [`NATIVE_API.md`](NATIVE_API.md), [`SENDING.md`](SENDING.md), [`SETUP.md`](SETUP.md), [`EMBED_MODE.md`](EMBED_MODE.md).
 
@@ -148,7 +148,7 @@ This is a directory, not a full code review. The product roles below come from G
 2. Mail `README.md`/`PLAN.md` previously said there was no restore-from-Trash support, while the Worker API accepts restore-to-Inbox and the Android Mail contract uses it. The web Mail UI still has no visible restore action in the reviewed source. This distinction is now recorded in Mail docs.
 3. Mail `HANDOVER.md` had an October 23 date despite a December 7 UI change in `TASK.md`; refresh its summary and do not treat old test counts or deployment notes as current proof.
 4. Browser README/architecture/roadmap disagree with the reviewed Android source: the source has a real OAuth provider and sync client, while older docs call the account flow a placeholder or future work. Confirm runtime and deployment before claiming the feature is live.
-5. Drive and Browser product naming varies between legacy “Gothwad” and “Bansify” in source/docs. Preserve identifiers, URLs and contracts unless the owning repository has coordinated a rename.
+5. Drive and Browser product naming varies between legacy "Gothwad" and "Bansify" in source/docs. Preserve identifiers, URLs and contracts unless the owning repository has coordinated a rename.
 
 ## How to keep this map useful
 
