@@ -68,7 +68,7 @@ const REQUIRED_PUBLIC_VARS = [
 ];
 
 // Only two Worker secrets remain after the D1 migration.
-const SECRET_VARS = ['ACCOUNTS_INTERNAL_TOKEN', 'RESEND_API_KEY'];
+const SECRET_VARS = ['ACCOUNTS_INTERNAL_TOKEN', 'BREVO_API_KEY'];
 
 function value(key: string): string {
   const entry = vars.get(key);
@@ -152,11 +152,11 @@ test('no secret names are declared in the file', () => {
 test('the file carries no key-shaped or token-shaped values', () => {
   // Comments are allowed to name the secret placeholders; code is not.
   const code = LINES.join('\n');
-  // Supabase secret keys, Resend keys, JWTs, and long opaque secrets.
+  // Supabase secret keys, Brevo keys, JWTs, and long opaque secrets.
   const patterns: Array<[RegExp, string]> = [
     [/sb_secret_[A-Za-z0-9_-]+/, 'a Supabase secret key'],
     [/sbp_[A-Za-z0-9_-]+/, 'a Supabase access token'],
-    [/re_[A-Za-z0-9_-]{8,}/, 'a Resend API key'],
+    [/xkeysib-[A-Za-z0-9_-]{8,}/, 'a Brevo API key'],
     [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, 'a JWT'],
     [/service_role/, 'a service_role string'],
   ];

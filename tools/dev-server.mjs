@@ -13,7 +13,7 @@
  * bypass (`DEV_AUTH_USERNAME`) is used. If a request DOES carry an Accounts
  * cookie (`gothwad_*` or the renamed `bansify_*`; the UI smoke test sends one),
  * this server answers as a LOCAL Accounts stub instead, so the 401 and 503
- * branches are testable too. The Resend call is faked locally as well: no real
+ * branches are testable too. The Brevo call is faked locally as well: no real
  * email is ever sent and no real key is needed.
  * =============================================================================
  */
@@ -44,7 +44,7 @@ const env = {
   MAIL_URL: process.env.MAIL_URL || 'http://localhost:3000',
   ENVIRONMENT: 'development',
   DEV_AUTH_USERNAME: USERNAME,
-  RESEND_API_KEY: 're_local_preview_only',
+  BREVO_API_KEY: 'xkeysib_local_preview_only',
   ALLOWED_ORIGINS:
     'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173',
   DAILY_SEND_LIMIT: '30',
@@ -114,13 +114,13 @@ function accountsResponse(account, extra = {}) {
   return res;
 }
 
-// Local only: pretend Resend accepted the mail, and answer Accounts' session
+// Local only: pretend Brevo accepted the mail, and answer Accounts' session
 // endpoints locally so the signed-out / broken-session branches are testable.
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-  if (url.startsWith('https://api.resend.com/')) {
-    return Response.json({ id: `local_${Date.now()}` }, { status: 200 });
+  if (url.startsWith('https://api.brevo.com/')) {
+    return Response.json({ messageId: `local_${Date.now()}` }, { status: 200 });
   }
   if (url.startsWith(`${env.AUTH_HUB_URL}/api/auth/me`)) {
     const headers = new Headers(init?.headers);
@@ -272,7 +272,7 @@ async function seedMailbox(mailDb, username) {
     fromName: 'Pawan',
     to: ['hello@example.com'],
     subject: 'Testing Bansify Mail',
-    text: 'Hi! This mail was sent from the local preview (Resend is faked).',
+    text: 'Hi! This mail was sent from the local preview (Brevo is faked).',
     html: '<p>Hi! This mail was sent from the local preview.</p>',
     isRead: true,
     providerId: 'local_seed',
