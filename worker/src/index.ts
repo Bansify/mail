@@ -65,7 +65,7 @@ async function settingsPayload(env: Env, username: string) {
  *                existing consumers and for anyone wanting one round trip.
  */
 async function handleSession(request: Request, env: Env, config: Config, url: URL): Promise<Response> {
-  const session = await requireSession(request, config, url);
+  const session = await requireSession(request, config);
 
   if (url.searchParams.get('meta') === '0') {
     return json(identityPayload(request, config, session));
