@@ -8,7 +8,7 @@ your address comes from your username
   Email handler.
 - **Storage**: **Cloudflare D1** (`mail` database, binding `DB`) - 100% native, zero Supabase.
   Message bodies are gzip-compressed, so a free 500 MB database holds roughly 250,000 emails.
-- **Outbound**: one pluggable provider (`worker/src/send/`) - Resend by default, Cloudflare
+- **Outbound**: one pluggable provider (`worker/src/send/`) - Brevo by default, Cloudflare
   Email Sending optional. Called only from the Worker; see [docs/SENDING.md](docs/SENDING.md).
 
 Folders: **Inbox, Starred, Sent, Drafts, Archive, Trash**.
@@ -38,7 +38,7 @@ npm install
 cp .env.example .env.local           # public settings only; no secrets
 cp worker/.dev.vars.example worker/.dev.vars   # local-only values
 
-# Full preview: real Worker + REAL SQLite (node:sqlite), Resend and Accounts faked
+# Full preview: real Worker + REAL SQLite (node:sqlite), Brevo and Accounts faked
 npm run preview:api                  # API on http://127.0.0.1:8787
 npm run dev                          # web app on http://localhost:3000 (proxies /api)
 ```
@@ -77,7 +77,7 @@ Without a signed-in Accounts session the app sends you to Accounts. For local wo
 Public settings live in `worker/wrangler.toml` (`APP_DOMAIN`, `AUTH_HUB_URL`,
 `AUTH_SIGNIN_URL`, `MAIL_URL`, `DAILY_SEND_LIMIT`, `MAX_INBOUND_BYTES`) plus the D1 binding.
 The file is the source of truth and is re-applied on every deploy (`keep_vars = true` keeps
-dashboard-only vars too). Secrets are only `ACCOUNTS_INTERNAL_TOKEN` and `RESEND_API_KEY`; set
+dashboard-only vars too). Secrets are only `ACCOUNTS_INTERNAL_TOKEN` and `BREVO_API_KEY`; set
 them with `npm run worker:secrets` or in the dashboard as type **Secret**, never in a file.
 
 After a deploy, `GET /api/health` shows live D1 readiness and which settings exist, as booleans
@@ -87,7 +87,7 @@ only:
 {"ok":true,"service":"gothwad-mail","engine":"cloudflare-d1-native",
  "environment":"production",
  "database":{"bound":true,"ready":true,"tables":2},
- "configured":{"d1Binding":true,"accountsInternalToken":true,"resendApiKey":true}}
+ "configured":{"d1Binding":true,"accountsInternalToken":true,"brevoApiKey":true}}
 ```
 
 `AUTH_HUB_URL` is the base for every server-side Accounts call and must reach the Accounts

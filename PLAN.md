@@ -13,7 +13,7 @@
 | Settings UI | **Done** | Storage progress bar + 3 retention choices + safety badge in `SettingsModal.tsx`, wired through `MailContext` and `mailApi`. |
 | `/api/health` | **Done** | `engine: "cloudflare-d1-native"`, live `database: { bound, ready, tables }`, boolean `configured`. No Supabase fields. |
 | Tests | **Done** | 91 tests. Worker tests (57) and D1 tests (15) run against **real** SQLite via `tools/local-d1.mjs` (Node 22 `node:sqlite`). |
-| Local preview | **Done** | `npm run preview:api` runs the real Worker on local SQLite + seeded mailbox; Vite proxies `/api`. No Accounts/Resend needed. |
+| Local preview | **Done** | `npm run preview:api` runs the real Worker on local SQLite + seeded mailbox; Vite proxies `/api`. No Accounts/Brevo needed. |
 | Deploy config | **Done** | Worker `mail`, D1 `mail` (`database_id = 87854cea-7feb-46f3-ab99-2a2137f31105`), two secrets. Dry-run clean. |
 | Docs | **Done** | README, AGENTS, TASK, PLAN, docs/MAIL.md, docs/SETUP.md, sql/ |
 
@@ -47,7 +47,7 @@
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Send adapter | **Done** | `worker/src/send/` with `resend.ts` + `cloudflare.ts`; `MAIL_SEND_PROVIDER` selects, unset auto-detects. Route unchanged. |
+| Send adapter | **Done** | `worker/src/send/` with `brevo.ts` + `cloudflare.ts`; `MAIL_SEND_PROVIDER` selects, unset auto-detects. Route unchanged. |
 | Error contract | **Done** | Same `sending_not_configured` / `provider_rate_limited` / `send_failed` codes for every provider; provider codes are never echoed. |
 | Optional Cloudflare Email Sending | **Ready, off** | Binding documented and commented in `wrangler.toml`. Needs Workers Paid ($5/mo), so it is the owner's call; docs/SENDING.md has the steps. |
 | Visibility | **Done** | `/api/health` → `send.provider`, `configured.emailBinding`; send response includes `provider`. |
@@ -73,7 +73,7 @@
 | Worker REST API (`/api/*`) | Done, tested | Session, folders, read/star/trash, drafts, send |
 | Accounts SSO (cookie) | Done | `/api/auth/me`; rotated cookies forwarded; 401 only for a real Accounts 401/403, everything else is a 503 with its own code (see `docs/MAIL.md`) |
 | Accounts SSO (bearer) | Done, tested | `/api/oauth/userinfo`. Not used by the web app yet |
-| Send via Resend | Done, not live-tested | Needs Resend key and verified domain |
+| Send via Brevo | Done, not live-tested | Needs Brevo key and authenticated domain |
 | Daily send cap | Done | Default 30 (`DAILY_SEND_LIMIT`) |
 | Inbound Email handler | Done in code, tested | Depends on Accounts username endpoint and shared secret; keep Email Routing off until verified |
 | Frontend (API-backed) | Done | Visual check still worthwhile |
