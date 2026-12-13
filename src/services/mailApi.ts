@@ -6,7 +6,7 @@
 // Either way the browser stays on one origin, so the session cookie is sent
 // and no CORS setup is needed.
 //
-// The browser never has a Resend key and never sees D1. Only this API is called.
+// The browser never has a provider key and never sees D1. Only this API is called.
 // =============================================================================
 
 import type { ComposeData, EmailFolder, MailUserPreferences } from '../types/email';
