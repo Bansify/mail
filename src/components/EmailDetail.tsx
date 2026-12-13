@@ -28,6 +28,7 @@ import {
   htmlToReadableText,
   sanitizeEmailHtml,
 } from '../lib/sanitizeHtml';
+import { authuserSuffix, formatBytes, resolveInlineImages, skippedReasonText } from '../lib/attachments';
 import { EmailDetailToolbar } from './EmailDetailToolbar';
 import { EmailAuthBadge, EmailThreadPanel, printEmailMessage, RawHeadersModal } from './EmailDetailViews';
 
@@ -79,10 +80,11 @@ export const EmailDetail: React.FC = () => {
     if (!selectedEmail?.bodyHtml) {
       return { html: '', hasBlockedImages: false, unsubscribeUrl: null };
     }
-    return sanitizeEmailHtml(selectedEmail.bodyHtml, {
+    const result = sanitizeEmailHtml(selectedEmail.bodyHtml, {
       blockExternalImages: userPreferences.blockExternalImages && !allowExternalImages,
     });
-  }, [selectedEmail?.bodyHtml, userPreferences.blockExternalImages, allowExternalImages]);
+    return { ...result, html: resolveInlineImages(result.html, selectedEmail) };
+  }, [selectedEmail, userPreferences.blockExternalImages, allowExternalImages]);
 
   if (!selectedEmail) {
     return (
@@ -318,29 +320,39 @@ export const EmailDetail: React.FC = () => {
 
         {selectedEmail.attachments.length > 0 && (
           <div className="mb-8 pt-4 border-t border-light-border/60 dark:border-dark-border/60">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1 flex items-center gap-1.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant mb-3 flex items-center gap-1.5">
               <Paperclip className="w-3.5 h-3.5" />
-              {selectedEmail.attachments.length} attachment{selectedEmail.attachments.length > 1 ? 's' : ''} mentioned in message
+              {selectedEmail.attachments.length} attachment{selectedEmail.attachments.length > 1 ? 's' : ''}
             </h4>
-            <p className="text-[11px] text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 mb-3">
-              Attachment metadata only (R2 object storage is not configured on this deployment).
-            </p>
             <div className="flex flex-wrap gap-2.5">
-              {selectedEmail.attachments.map((att, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl border border-light-border dark:border-dark-border bg-light-surface-container/60 dark:bg-dark-surface-container/60 text-left"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface truncate max-w-[200px]">
-                      {att.name}
-                    </p>
-                    <p className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {att.size} · {att.type}
-                    </p>
+              {selectedEmail.attachments.map((att, idx) => {
+                const downloadable = Boolean(att.id && att.key);
+                return (
+                  <div
+                    key={att.id ?? idx}
+                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl border border-light-border dark:border-dark-border bg-light-surface-container/60 dark:bg-dark-surface-container/60 text-left"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface truncate max-w-[200px]">
+                        {att.name}
+                      </p>
+                      <p className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {formatBytes(att.size)} · {att.type}
+                        {!downloadable && att.skippedReason ? ` · ${skippedReasonText(att.skippedReason)}` : ''}
+                      </p>
+                    </div>
+                    {downloadable && (
+                      <a
+                        href={`/api/mail/messages/${encodeURIComponent(selectedEmail.id)}/attachments/${encodeURIComponent(att.id as string)}${authuserSuffix()}`}
+                        className="shrink-0 text-xs font-semibold text-light-primary dark:text-dark-primary hover:underline"
+                        download={att.name}
+                      >
+                        Download
+                      </a>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

@@ -86,3 +86,16 @@ DAILY_SEND_LIMIT = "30"
 # MAIL_SEND_PROVIDER = "resend"
 # Inbound messages above this size are rejected at SMTP time (10 MB).
 MAX_INBOUND_BYTES = "10485760"
+
+# -----------------------------------------------------------------------------
+# Backblaze B2 attachment storage (shared bucket with the Accounts Worker).
+# Attachments live under `mail/attachments/<username>/<messageId>/` and are
+# streamed back through this Worker, so the bucket stays private and every read
+# qualifies for the Cloudflare + Backblaze Bandwidth Alliance (zero egress).
+# Values come from Backblaze Dashboard -> Buckets -> <bucket> -> Endpoint.
+# The two credentials are Worker secrets, never this file:
+#   npx wrangler secret put B2_KEY_ID --config worker/wrangler.toml
+#   npx wrangler secret put B2_APPLICATION_KEY --config worker/wrangler.toml
+B2_BUCKET = "bansify"
+B2_ENDPOINT = "s3.eu-central-003.backblazeb2.com"
+B2_REGION = "eu-central-003"

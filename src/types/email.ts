@@ -5,8 +5,17 @@ export type EmailFolder = 'inbox' | 'starred' | 'sent' | 'drafts' | 'archive' | 
 
 export interface EmailAttachment {
   name: string;
-  size: string;
+  // The Worker sends a byte count; older rows may carry a formatted string.
+  size: number | string;
   type: string;
+  /** Present when the bytes are stored: the download route needs it. */
+  id?: string;
+  /** B2 object key, always under `mail/attachments/<username>/`. */
+  key?: string;
+  /** Inline `cid:` value without angle brackets, for embedded images. */
+  contentId?: string;
+  /** Why the bytes are missing, e.g. "too_large" or "storage_off". */
+  skippedReason?: string;
 }
 
 export interface EmailMessage {

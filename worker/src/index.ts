@@ -27,6 +27,7 @@ import {
 } from './retention';
 import { resolveSession, signinBaseUrl, deriveEmail, takeUpstreamCookies, type Session } from './session';
 import { configuredSendProvider, requireSendProvider, sendMail } from './send';
+import { ATTACHMENT_PATH, handleAttachmentDownload } from './attachments';
 
 async function requireSession(request: Request, config: Config): Promise<Session> {
   const session = await resolveSession(request, config);
@@ -392,6 +393,14 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
     const requested = authUserFromRequest(request);
     const nextIndex = requested && /^\d$/.test(requested) ? Math.min(Number(requested) + 1, 5) : undefined;
     return addAccountResponse(config, session, nextIndex);
+  }
+
+  // Attachment download. Auth, ownership checks and the response headers live
+  // in worker/src/attachments.ts, which keeps this router under the size limit.
+  const attachmentMatch = path.match(ATTACHMENT_PATH);
+  if (attachmentMatch && method === 'GET') {
+    const session = await requireSession(request, config);
+    return handleAttachmentDownload(url, env, session.username, attachmentMatch[1], attachmentMatch[2]);
   }
 
   const idMatch = path.match(/^\/api\/mail\/(messages|drafts)\/([^/]+)$/);

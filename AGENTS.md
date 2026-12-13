@@ -39,9 +39,9 @@ Read `docs/MAIL.md` for how it works, `docs/SETUP.md` for the human setup steps,
    `AUTH_SIGNIN_URL`, `MAIL_URL`. The D1 database id and name are not secrets and live in
    `wrangler.toml`. Fallback defaults may contain `bansify.com`.
 3. **Never commit real keys.** `.env.example` and `wrangler` examples hold placeholders
-   only. Only two Worker secrets exist: `ACCOUNTS_INTERNAL_TOKEN` and `RESEND_API_KEY`. They
-   go in with `wrangler secret put` (or `npm run worker:secrets`) or the dashboard as type
-   **Secret**. Never ask the user to paste a live key or password into chat.
+   only. Worker secrets are `ACCOUNTS_INTERNAL_TOKEN`, `RESEND_API_KEY`, `B2_KEY_ID` and
+   `B2_APPLICATION_KEY`. They go in with `wrangler secret put` (or `npm run worker:secrets`)
+   or the dashboard as type **Secret**. Never ask the user to paste a live key or password into chat.
 4. **Browser never calls D1 or a mail provider.** The browser only calls same-origin `/api/*`. D1 is
    reached solely through the Worker's `DB` binding; there is no database URL or key to leak.
 5. **No demo data in the production build.** No fake names, no mock threads.
@@ -54,9 +54,12 @@ Read `docs/MAIL.md` for how it works, `docs/SETUP.md` for the human setup steps,
    quota, but `is_starred = 1` and `folder = 'drafts'` are always excluded. Keep it tested.
 7c. **Never store raw bodies.** Bodies go through `compressBodies()` into `body_gzip`, and
    `size_bytes` is always set, because the quota depends on it. Cap text/HTML before gzip.
-8. **Attachments: tiny only (under 200 KB total), otherwise skip with a note.**
-   Today: attachment bytes are never stored. Only name, type and size are kept, and the UI
-   says so. Storing tiny files is a future decision (see `PLAN.md`).
+8. **Attachments: bytes go to Backblaze B2, never to D1.** Caps: 15 MB per file, 25 MB per
+   message, 10 files per message (`worker/src/b2.ts`). Anything over a cap keeps its
+   name/type/size with a `skippedReason`, so the reader can say why the file is missing.
+   With no B2 values configured, metadata is still stored and marked `storage_off`; the
+   message body always arrives. Object keys live under `mail/attachments/<username>/<messageId>/`
+   and are only ever read through the Worker's authenticated download route.
 9. **Per-user daily send cap** (default 30, range 20–50). Config: `DAILY_SEND_LIMIT`.
 10. **Keep the existing visual design.** Replace mocks with API hooks; do not restyle.
 11. **Comment the "why" in code**, not the "what". Keep comments short and plain.
