@@ -18,6 +18,8 @@
 //      unstarred mail.
 // =============================================================================
 
+import type { Env } from './config';
+import { deleteObjectsForMessages, deleteObjectsForWhere } from './attachment-cleanup';
 import type { Db } from './db';
 
 export const RETENTION_OPTIONS = [500, 1500, 0] as const;
@@ -114,7 +116,7 @@ export async function mailboxStats(db: Db, username: string, quotaBytes: number)
 }
 
 /** Trims oldest unstarred mail until the mailbox fits inside quota_bytes. */
-async function enforceQuota(db: Db, username: string, quotaBytes: number): Promise<number> {
+async function enforceQuota(env: Env, db: Db, username: string, quotaBytes: number): Promise<number> {
   let removed = 0;
   // Bounded loop: each round frees at least the oldest rows and never spins.
   for (let round = 0; round < 25; round += 1) {
@@ -141,6 +143,8 @@ async function enforceQuota(db: Db, username: string, quotaBytes: number): Promi
       // A little headroom so we do not need a second round for one big mail.
       if (freed >= excess) break;
     }
+    // Drop the stored files first: the keys live in the rows being deleted.
+    await deleteObjectsForMessages(env, db, username, ids);
     for (let start = 0; start < ids.length; start += 99) {
       const chunk = ids.slice(start, start + 99);
       const placeholders = chunk.map(() => '?').join(',');
@@ -163,12 +167,19 @@ async function enforceQuota(db: Db, username: string, quotaBytes: number): Promi
  * send, and right after the user lowers their retention limit, so a mailbox is
  * never left oversized until some later background job.
  */
-export async function enforceRetention(db: Db, username: string): Promise<RetentionResult> {
+export async function enforceRetention(env: Env, db: Db, username: string): Promise<RetentionResult> {
   const settings = await getSettings(db, username);
 
   // Rule A: 30-day trash/spam purge using when the item entered Trash (falling
   // back to received_at only for legacy rows without a mail_meta timestamp).
   const cutoff = new Date(Date.now() - TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  await deleteObjectsForWhere(
+    env,
+    db,
+    username,
+    "folder = 'trash' AND is_starred = 0 AND COALESCE((SELECT trashed_at FROM mail_meta WHERE message_id = mail_messages.id), received_at) < ?",
+    [cutoff]
+  );
   const trashPurged = await db.runCount(
     `DELETE FROM mail_messages
       WHERE to_username = ?
@@ -186,6 +197,22 @@ export async function enforceRetention(db: Db, username: string): Promise<Retent
 
   if (settings.retentionLimit > 0) {
     // Rule C: count cap. Trash, drafts, archive, and starred rows are exempt.
+    await deleteObjectsForWhere(
+      env,
+      db,
+      username,
+      `is_starred = 0
+         AND folder NOT IN ('drafts', 'trash', 'archive')
+         AND id NOT IN (
+           SELECT id FROM mail_messages
+            WHERE to_username = ?
+              AND is_starred = 0
+              AND folder NOT IN ('drafts', 'trash', 'archive')
+            ORDER BY received_at DESC, id DESC
+            LIMIT ?
+         )`,
+      [username, settings.retentionLimit]
+    );
     trimmed = await db.runCount(
       `DELETE FROM mail_messages
         WHERE to_username = ?1
@@ -205,7 +232,7 @@ export async function enforceRetention(db: Db, username: string): Promise<Retent
   }
 
   // Rule D: enforce fair-use storage quota across all retention limits.
-  trimmed += await enforceQuota(db, username, settings.quotaBytes);
+  trimmed += await enforceQuota(env, db, username, settings.quotaBytes);
 
   await db.run(
     'DELETE FROM mail_meta WHERE to_username = ? AND message_id NOT IN (SELECT id FROM mail_messages WHERE to_username = ?)',

@@ -71,10 +71,14 @@ If a gate could not run, say so plainly in the reply and in the PR. Never write
    mailbox `usedBytes` quota? Current behaviour: no — the quota still measures
    D1 rows only. Decide before PR 3, because a second counter changes the
    settings screen.
-2. **Orphan cleanup:** Trash purge and retention delete D1 rows today. B2
-   objects for deleted messages still need a delete pass (planned for PR 3).
+2. **Orphan cleanup:** done. Batch delete, empty Trash and all three retention
+   paths remove the stored objects (`worker/src/attachment-cleanup.ts`). Keys are
+   read before the rows are deleted.
 3. **Legacy rows:** attachments received before B2 have no `id`/`key`. The
    reader labels them honestly. No backfill is planned.
+4. **Draft attachments:** a saved draft keeps its text but drops the staged
+   files. Decide whether drafts persist `attachmentIds` or simply drop the chips
+   on save, before the compose flow is called finished.
 
 ## Working agreement with the owner
 

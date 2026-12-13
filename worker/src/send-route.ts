@@ -137,7 +137,7 @@ export async function handleSend(request: Request, env: Env, config: Config, ses
   }
 
   try {
-    await enforceRetention(db, session.username);
+    await enforceRetention(env, db, session.username);
   } catch {
     console.error('send_retention_failed');
   }
