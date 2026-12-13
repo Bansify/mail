@@ -2,6 +2,40 @@
 
 Updated every session. Newest first.
 
+## 2026-12-13 - Outbound provider moved from Resend to Brevo
+
+**Owner request:** stop sending Mail's outbound mail through Resend. Resend stays with Accounts
+(security/recovery emails); Mail moves to **Brevo**, one vendor per product. The Cloudflare
+Email Sending adapter stays as the documented paid-plan alternative.
+
+**What changed**
+
+- `worker/src/send/brevo.ts` (new): Brevo v3 SMTP API adapter (`POST api.brevo.com/v3/smtp/email`,
+  `api-key` header, `{ name?, email }` sender/recipients, `textContent`/`htmlContent`,
+  `messageId` response). Same 10 s timeout and error mapping as before: 429 →
+  `provider_rate_limited`, anything else → 502 `send_failed`; provider bodies stay out of logs.
+- `worker/src/send/resend.ts`: deleted. `RESEND_API_KEY` no longer exists anywhere in this repo.
+- `worker/src/send/index.ts`: `MAIL_SEND_PROVIDER = "brevo" | "cloudflare"`, unset auto-detects
+  the Brevo key first, then the `EMAIL` binding. An explicit-but-unconfigured provider is still
+  a hard 503, never a silent fallback.
+- `worker/src/config.ts`: `Env.BREVO_API_KEY`, health `configured.brevoApiKey` (booleans only).
+- Tests: `helpers.ts` stubs `api.brevo.com` (returns `{ messageId: "brevo_msg_1" }`),
+  `BREVO_KEY = "xkeysib_TEST_ONLY"`; `send.test.ts` asserts the Brevo payload shape and the
+  `api-key` header; `send-provider.test.ts`, `health.test.ts`, `multitab.test.ts`,
+  `oauth-scope.test.ts` updated to the Brevo names. The key-scan guards in
+  `tests/worker-config.test.ts` now look for `xkeysib-` shapes.
+- Ops/docs: `worker/wrangler.toml` secret name, `worker/.dev.vars.example`, `package.json`
+  `worker:secrets` script, `tools/dev-server.mjs` stub, `docs/SENDING.md`, `docs/SETUP.md`,
+  `docs/MAIL.md`, `docs/BANSIFY_ECOSYSTEM.md`, `AGENTS.md`, `README.md`, `PLAN.md`, `HANDOVER.md`.
+- Deployment steps for the owner: authenticate `bansify.com` in Brevo (SPF/DKIM records in
+  Cloudflare DNS), `npx wrangler secret put BREVO_API_KEY`, deploy, confirm
+  `/api/health` → `send.provider: "brevo"`, send one real test mail, then delete the old
+  `RESEND_API_KEY` secret from this Worker. (Accounts' own Resend key is untouched.)
+
+**Verification:** `npm run check:sizes`, `npm run test:config`, `npm run test:worker` and
+`npm run test:d1` pass locally on 2026-12-13; full `npm test` result recorded below once the
+UI suites run. Production deployment was not touched.
+
 ## 2026-12-10 - Reliability, security, threading, Spam, preferences & UI polish (R2 skipped)
 
 **Owner request:** fix all major backend and frontend gaps across Bansify Mail to bring it to production quality, while strictly omitting Cloudflare R2 attachment upload/download UI (keeping metadata honest and documenting future R2 integration).
@@ -189,7 +223,7 @@ implement every requirement in `Bansify/mail` end-to-end, then run all verificat
   `%`/`_`, `unread`, `starred`, `hasAttachment`, `folder=all` (inbox + sent + drafts, never
   trash), folder optional when a search is present, and the unchanged `limit`/`before`.
 - `worker/src/mail-write.ts`: `moveToInbox: true` (or `folder: "inbox"`) restores a trashed
-  message; `folder: "trash"` trashes; any other folder and any Trash+Inbox conflict is a 400.
+  message; `folder: 'trash'` trashes; any other folder and any Trash+Inbox conflict is a 400.
 - `worker/src/mail-actions.ts` (new): `parseBatch` + `batchMessages` (1..100 ids, one scoped
   statement, `deleteFromTrash` limited to Trash rows) and `emptyTrash`.
 - `worker/src/index.ts`: `POST /api/mail/messages/batch` (registered **before** the `/:id`
@@ -436,4 +470,3 @@ not change. `useMail()` contract is untouched.
 **108 pass** (config 10, auth 5, worker 72, d1 15, ui 6), `npm run build` OK
 (304.41 kB / 90.21 kB gzip), preview + `/api/mail/accounts` still fine. `dev-dist/` added to
 `.gitignore`.
-

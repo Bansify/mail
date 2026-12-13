@@ -1,8 +1,25 @@
 # HANDOVER.md - where this repository stands
 
-Last updated: 2026-12-07. Read this first, then `AGENTS.md` and `docs/BANSIFY_ECOSYSTEM.md` before cross-repository work.
+Last updated: 2026-12-13. Read this first, then `AGENTS.md` and `docs/BANSIFY_ECOSYSTEM.md` before cross-repository work.
 
-## Current snapshot - 2026-12-07
+## Current snapshot - 2026-12-13
+
+- Outbound mail now goes through **Brevo**, not Resend. `worker/src/send/resend.ts` was replaced
+  by `brevo.ts` (Brevo v3 SMTP API, `api-key` header, `{sender,to,cc,bcc}` contact objects,
+  `messageId` response). `MAIL_SEND_PROVIDER = "brevo" | "cloudflare"`, unset auto-detects the
+  Brevo key first. The secret is `BREVO_API_KEY`; `RESEND_API_KEY` no longer exists on this Worker.
+- Owner decision behind the split: **Accounts keeps Resend** (security/recovery emails),
+  **Mail moves to Brevo**, one vendor per product. Docs: `docs/SENDING.md`, `docs/SETUP.md`.
+- Before this ships: create a Brevo API key, authenticate `bansify.com` in Brevo (SPF/DKIM in
+  Cloudflare DNS), `npx wrangler secret put BREVO_API_KEY`, deploy, verify `/api/health` shows
+  `send.provider: "brevo"`, then send one real test mail and delete the old `RESEND_API_KEY` secret.
+
+## Previous: outbound mail was provider-neutral with Resend as the default
+
+`worker/src/send/` holds one adapter per outbound provider (`brevo.ts`, `cloudflare.ts`) and
+`index.ts` chooses between them with `MAIL_SEND_PROVIDER` (`brevo` | `cloudflare`; unset =
+auto-detect). The send route, the daily cap, the Sent copy and the error codes are unchanged.
+`/api/health` reports `send.provider`. Full guide: `docs/SENDING.md`.
 
 - This checkout is `Bansify/mail` at `15a0800ac789195ca0b15dcb5fcb050d0c07565`; it is the Mail repository, not the separate Accounts, Drive, Browser or Mail Android repositories.
 - The latest recorded task is the expressive Bansify UI redesign across the shell, list, reader, compose and Settings (`TASK.md`). Its intent is visual-only: preserve Worker, D1, account isolation, email-reader sandbox and browser embed contracts.
@@ -87,13 +104,14 @@ Full contract: `docs/NATIVE_API.md`.
 
 ## Previous: sending is provider-neutral
 
-`worker/src/send/` holds one adapter per outbound provider (`resend.ts`, `cloudflare.ts`) and
-`index.ts` chooses between them with `MAIL_SEND_PROVIDER` (`resend` | `cloudflare`; unset =
+`worker/src/send/` holds one adapter per outbound provider (`brevo.ts`, `cloudflare.ts`) and
+`index.ts` chooses between them with `MAIL_SEND_PROVIDER` (`brevo` | `cloudflare`; unset =
 auto-detect). The send route, the daily cap, the Sent copy and the error codes are unchanged.
 `/api/health` reports `send.provider`. Full guide: `docs/SENDING.md`.
 
-Resend stays the default because it is free; Cloudflare Email Sending is implemented but disabled
-(it needs the Workers Paid plan). Bounces/complaints are still not processed.
+Brevo stays the default because its free tier covers this mailbox; Cloudflare Email Sending is
+implemented but disabled (it needs the Workers Paid plan). Bounces/complaints are still not
+processed.
 
 ## Previous change (already merged): startup waits for identity only
 
