@@ -1,14 +1,9 @@
-// =============================================================================
-// Outbound mail through Cloudflare Email Sending (the `send_email` binding).
 //
-// Optional, and OFF unless it is configured: Cloudflare Email Sending requires
-// the Workers Paid plan for arbitrary recipients, and it is still a beta, so the
-// owner decides when to switch. Nothing here runs unless
-// `MAIL_SEND_PROVIDER = "cloudflare"` (or the binding is the only one present).
+// Cloudflare Email Sending (the optional `send_email` binding).
 //
 // The binding is not a network call the Worker can abort, so no timeout is set;
 // it resolves quickly or throws, and both outcomes are mapped to Mail's own
-// error codes so the UI keeps the same messages as the Resend path.
+// error codes so the UI keeps the same messages as the Brevo path.
 // =============================================================================
 
 import type { EmailBinding } from '../config';
