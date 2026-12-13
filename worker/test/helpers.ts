@@ -109,8 +109,8 @@ export function writeInit(method: string, body: unknown): RequestInit {
 
 /**
  * The `/api/oauth/userinfo` body a Bansify Mail token really produces (see
- * Bansify/accounts `cloudflare-worker/src/routes/oauth.ts` and migration 0014):
- * `client_id`/`aud` name the app, and `scopes` carries the granted set.
+ * Bansify/accounts `cloudflare-worker/src/routes/oauth.ts` and migration
+ * 0014): `client_id`/`aud` name the app, and `scopes` carries the granted set.
  * Overrides let a test mint a token for another app or drop a scope.
  */
 export function oauthUserInfo(overrides: Record<string, unknown> = {}): Record<string, unknown> {

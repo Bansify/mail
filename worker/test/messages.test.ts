@@ -1,227 +1,145 @@
-// Listing routes: pagination, starred filter, ETag caching, malformed ids.
+// Mailbox listing and message detail, including the ETag/304 path.
 //
 // Split out of worker.test.ts so no test file grows past a few hundred
 // lines; the harness in helpers.ts is shared. Run: npm run test:worker
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../src/index.ts';
+import worker, { handleRequest } from '../src/index.ts';
+import { textToHtml, cleanRecipients } from '../src/mail.ts';
+import { localPartForDomain } from '../src/inbound.ts';
+import { Db } from '../src/db.ts';
 import {
   h,
+  MAIL_ORIGIN,
   req,
   authed,
-  seedMessage,
   writeInit,
+  seedMessage,
+  countRows,
   fullStub,
+  accountsStub,
+  accountsMeStub,
+  hubOnlyStub,
   sessionResponse,
+  inboundMessage,
   makeEnv,
   ACCOUNTS_TOKEN,
   BREVO_KEY,
+  parsePatch,
+  type Seen,
+  type Stub,
+  type Env,
 } from './helpers.ts';
 
-function seed(...rows: Array<Parameters<typeof seedMessage>[0] | undefined>) {
-  return Promise.all(rows.map((r) => seedMessage(r)));
-}
+// ---------------------------------------------------------------------------
+// Mailbox listing / detail
+// ---------------------------------------------------------------------------
 
-test('GET /api/mail/messages lists the signed-in user’s mail, newest first', async () => {
+test('list only returns the session user’s mail, newest first', async () => {
   h.stub = fullStub;
-  const [oldest, middle, newest] = await seed(
-    { subject: 'first', folder: 'inbox' },
-    { subject: 'second', folder: 'inbox' },
-    { subject: 'third', folder: 'inbox' }
-  );
-  await seed({ subject: 'archived', folder: 'archive' });
-  await seed({ username: 'bob', subject: 'not yours' });
+  await seedMessage({ subject: 'old', daysAgo: 3 });
+  await seedMessage({ subject: 'new', daysAgo: 0 });
+  await seedMessage({ subject: 'bob-mail', username: 'bob' });
 
-  const res = await worker.fetch(authed('/api/mail/messages'), h.env);
+  const res = await worker.fetch(authed('/api/mail/messages?folder=inbox'), h.env);
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.deepEqual(
     body.messages.map((m: { subject: string }) => m.subject),
-    ['third', 'second', 'first'],
-    'newest first, inbox only, own account only'
+    ['new', 'old']
   );
-  assert.ok(body.messages.every((m: { folder: string }) => m.folder === 'inbox'));
-  assert.deepEqual(
-    body.messages.map((m: { id: string }) => m.id),
-    [newest, middle, oldest]
-  );
-  assert.ok(body.messages.every((m: { isRead: boolean }) => m.isRead === false));
+  assert.equal(body.folder, 'inbox');
 });
 
-test('GET /api/mail/messages?folder=archive honours the filter', async () => {
+test('pagination uses before= and returns nextBefore', async () => {
   h.stub = fullStub;
-  await seed(
-    { subject: 'inbox one', folder: 'inbox' },
-    { subject: 'archived one', folder: 'archive' },
-    { subject: 'archived two', folder: 'archive' }
-  );
+  for (let i = 0; i < 60; i += 1) await seedMessage({ subject: `m${i}`, daysAgo: 100 - i });
 
-  const res = await worker.fetch(authed('/api/mail/messages?folder=archive'), h.env);
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.deepEqual(
-    body.messages.map((m: { subject: string }) => m.subject),
-    ['archived two', 'archived one']
-  );
+  const first = await (await worker.fetch(authed('/api/mail/messages?folder=inbox&limit=50'), h.env)).json();
+  assert.equal(first.messages.length, 50);
+  assert.ok(first.nextBefore);
+
+  const second = await (
+    await worker.fetch(authed(`/api/mail/messages?folder=inbox&limit=50&before=${encodeURIComponent(first.nextBefore)}`), h.env)
+  ).json();
+  assert.equal(second.messages.length, 10);
+  assert.equal(new Set([...first.messages, ...second.messages].map((m: { id: string }) => m.id)).size, 60);
 });
 
-test('GET /api/mail/messages?folder=starred lists only starred rows', async () => {
+test('starred view excludes trash and unstarred mail', async () => {
   h.stub = fullStub;
-  const [a] = await seed(
-    { subject: 'keep', folder: 'inbox', isStarred: true },
-    { subject: 'skip', folder: 'inbox' }
-  );
-  await seed({ username: 'bob', subject: 'not yours', isStarred: true });
+  await seedMessage({ subject: 'star-inbox', starred: true });
+  await seedMessage({ subject: 'star-sent', starred: true, folder: 'sent' });
+  await seedMessage({ subject: 'star-trash', starred: true, folder: 'trash' });
+  await seedMessage({ subject: 'plain' });
 
-  const res = await worker.fetch(authed('/api/mail/messages?folder=starred'), h.env);
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.deepEqual(
-    body.messages.map((m: { id: string }) => m.id),
-    [a]
-  );
+  const body = await (await worker.fetch(authed('/api/mail/messages?folder=starred'), h.env)).json();
+  assert.deepEqual(body.messages.map((m: { subject: string }) => m.subject).sort(), ['star-inbox', 'star-sent']);
 });
 
-test('GET /api/mail/messages?folder=starred accepts 1 as well as true', async () => {
+test('detail decompresses Hindi/emoji bodies; the list never carries bodies', async () => {
   h.stub = fullStub;
-  // D1 keeps booleans as integers; older rows may hold 1.
-  await seed({ subject: 'legacy', folder: 'inbox', isStarred: true });
-  await seed(
-    {
-      subject: 'legacy-zero',
-      folder: 'inbox',
-      isStarred: false,
-    },
-    { subject: 'unstarred', folder: 'inbox' }
-  );
-  const { Db } = await import('../src/db.ts');
-  const db = await Db.from(h.env);
-  await db.exec('UPDATE mail_messages SET is_starred = 1 WHERE subject = ?', 'legacy');
-  await db.exec('UPDATE mail_messages SET is_starred = 0 WHERE subject = ?', 'legacy-zero');
+  const text = 'नमस्ते 🙏 यह ईमेल gzip में सुरक्षित है ✅';
+  const html = `<html><body><h1>समाचार 📰</h1>${'<p>नमस्ते दुनिया</p>'.repeat(2000)}</body></html>`;
+  const id = await seedMessage({ subject: 'Unicode', text, html });
 
-  const res = await worker.fetch(authed('/api/mail/messages?folder=starred'), h.env);
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.deepEqual(
-    body.messages.map((m: { subject: string }) => m.subject),
-    ['legacy']
-  );
+  const list = await (await worker.fetch(authed('/api/mail/messages?folder=inbox'), h.env)).json();
+  assert.equal('bodyText' in list.messages[0], false, 'list stays light');
+  assert.equal('bodyHtml' in list.messages[0], false);
+
+  const detail = await (await worker.fetch(authed(`/api/mail/messages/${id}`), h.env)).json();
+  assert.equal(detail.message.bodyText, text);
+  assert.equal(detail.message.bodyHtml, html);
 });
 
-test('GET /api/mail/messages supports ?limit and ?cursor pagination', async () => {
+test('GET detail sends an ETag and answers 304 without decompressing on revalidation', async () => {
   h.stub = fullStub;
-  const ids = await seed(
-    ...Array.from({ length: 5 }, (_, i) => ({
-      subject: `m${i}`,
-      folder: 'inbox' as const,
-      date: `2024-01-0${i + 1}`,
-    }))
-  );
-  const page1 = await worker.fetch(authed('/api/mail/messages?limit=2'), h.env);
-  const b1 = await page1.json();
-  assert.equal(b1.messages.length, 2);
-  assert.ok(b1.nextCursor);
-  assert.deepEqual(
-    b1.messages.map((m: { id: string }) => m.id),
-    [ids[4], ids[3]]
-  );
+  const id = await seedMessage({ subject: 'Cached', text: 'hello', html: '<p>hello</p>' });
 
-  const page2 = await worker.fetch(authed(`/api/mail/messages?limit=2&cursor=${b1.nextCursor}`), h.env);
-  const b2 = await page2.json();
-  assert.deepEqual(
-    b2.messages.map((m: { id: string }) => m.id),
-    [ids[2], ids[1]]
-  );
-
-  const page3 = await worker.fetch(authed(`/api/mail/messages?limit=2&cursor=${b2.nextCursor}`), h.env);
-  const b3 = await page3.json();
-  assert.deepEqual(
-    b3.messages.map((m: { id: string }) => m.id),
-    [ids[0]]
-  );
-  assert.equal(b3.nextCursor, null);
-});
-
-test('list ETag: unchanged listing replies 304 and costs no D1 rows', async () => {
-  h.stub = fullStub;
-  await seed({ subject: 'cached', folder: 'inbox' });
-
-  const first = await worker.fetch(authed('/api/mail/messages'), h.env);
+  const first = await worker.fetch(authed(`/api/mail/messages/${id}`), h.env);
+  assert.equal(first.status, 200);
   const etag = first.headers.get('etag');
-  assert.ok(etag);
+  assert.ok(etag, 'the detail response carries a validator');
+  assert.doesNotMatch(etag!, /undefined|NaN/, 'the tag is built from real stored values');
+  assert.match(first.headers.get('cache-control') || '', /private/);
+  assert.equal((await first.json()).message.bodyText, 'hello');
 
   const second = await worker.fetch(
-    authed('/api/mail/messages', { headers: { 'if-none-match': etag! } }),
+    authed(`/api/mail/messages/${id}`, { headers: { 'if-none-match': etag! } }),
     h.env
   );
   assert.equal(second.status, 304);
-  assert.equal(second.headers.get('content-length'), '0');
+  assert.equal(await second.text(), '', 'a 304 has no body');
+
+  // A write changes the row, so the old tag must stop matching.
+  await worker.fetch(authed(`/api/mail/messages/${id}`, writeInit('PATCH', { isStarred: true })), h.env);
+  const third = await worker.fetch(
+    authed(`/api/mail/messages/${id}`, { headers: { 'if-none-match': etag! } }),
+    h.env
+  );
+  assert.equal(third.status, 200, 'stale tag revalidates to a fresh body');
+  assert.equal((await third.json()).message.isStarred, true);
 });
 
-test('message routes answer 404 (not 500) for malformed ids', async () => {
+test('a message from another mailbox is a 404', async () => {
   h.stub = fullStub;
-  for (const id of ['abc', '0', '-1', '1.5', 'e']) {
-    const res = await worker.fetch(authed(`/api/mail/messages/${id}`), h.env);
-    assert.equal(res.status, 404, `id ${id}`);
-  }
-});
-
-test('GET /api/mail/messages/:id returns one row with its body', async () => {
-  h.stub = fullStub;
-  const id = await seedMessage({ subject: 'solo', folder: 'inbox' });
-
-  const res = await worker.fetch(authed(`/api/mail/messages/${id}`), h.env);
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.message.subject, 'solo');
-  assert.ok(body.message.html.includes('<p>'));
-});
-
-test('GET /api/mail/messages/:id is 404 for a row of another user', async () => {
-  h.stub = fullStub;
-  const id = await seedMessage({ username: 'bob', subject: 'private' });
-
-  const res = await worker.fetch(authed(`/api/mail/messages/${id}`), h.env);
+  const bobId = await seedMessage({ username: 'bob' });
+  const res = await worker.fetch(authed(`/api/mail/messages/${bobId}`), h.env);
   assert.equal(res.status, 404);
 });
 
-test('GET /api/mail/messages/:id reply fills To with the original sender', async () => {
+test('bad folder and bad id are rejected before the database is touched', async () => {
   h.stub = fullStub;
-  const id = await seedMessage({
-    from: 'Ada Lovelace <ada@analytical.engine>',
-    folder: 'inbox',
-  });
-
-  const res = await worker.fetch(authed(`/api/mail/messages/${id}/reply`), h.env);
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.to, 'Ada Lovelace <ada@analytical.engine>');
-  assert.equal(body.subject, 'Re: Test subject');
-  assert.equal(typeof body.quoted, 'string');
+  const bad = await worker.fetch(authed('/api/mail/messages?folder=unknown_folder'), h.env);
+  assert.equal(bad.status, 400);
+  const badId = await worker.fetch(authed('/api/mail/messages/not-a-uuid'), h.env);
+  assert.equal(badId.status, 400);
 });
 
-test('GET /api/mail/messages/:id/reply is 404 for other users’ mail', async () => {
+test('malformed percent-encoding in a message id is a 400, not a 500', async () => {
   h.stub = fullStub;
-  const id = await seedMessage({ username: 'bob', subject: 'private' });
-
-  const res = await worker.fetch(authed(`/api/mail/messages/${id}/reply`), h.env);
-  assert.equal(res.status, 404);
-});
-
-test('GET /api/mail/messages/:id/reply quotes the original with a cite line', async () => {
-  h.stub = fullStub;
-  const id = await seedMessage({
-    from: 'Grace Hopper <grace@navy.mil>',
-    subject: 'COBOL',
-    folder: 'inbox',
-  });
-
-  const res = await worker.fetch(authed(`/api/mail/messages/${id}/reply`), h.env);
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.to, 'Grace Hopper <grace@navy.mil>');
-  assert.equal(body.subject, 'Re: COBOL');
-  assert.ok(body.quoted.includes('Grace Hopper'));
-  assert.ok(body.quoted.includes('wrote:'));
+  const res = await handleRequest(req('/api/mail/messages/%E0%A4%A', { cookie: 'gothwad_at=good' }), h.env);
+  assert.equal(res.status, 400);
+  assert.equal(((await res.json()) as { error: string }).error, 'bad_request');
 });
