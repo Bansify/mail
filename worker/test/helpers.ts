@@ -3,7 +3,7 @@
 //
 // Every test file in this directory imports from here: a real in-memory SQLite
 // (node:sqlite, via tools/local-d1.mjs), a replaceable upstream stub (Accounts,
-// Resend) and small request builders. No database mock: the SQL that runs here
+// Brevo) and small request builders. No database mock: the SQL that runs here
 // is the SQL Cloudflare D1 runs in production.
 //
 // Run with: npm run test:worker
@@ -25,7 +25,7 @@ import type { Env } from '../src/config.ts';
 export const ORIGINAL_FETCH = globalThis.fetch;
 export const MAIL_ORIGIN = 'https://mail.test';
 export const ACCOUNTS_TOKEN = 'mail_internal_TEST_ONLY';
-export const RESEND_KEY = 're_TEST_ONLY';
+export const BREVO_KEY = 'xkeysib_TEST_ONLY';
 /** Bearer token the stubs treat as a valid Bansify Mail OAuth access token. */
 export const MAIL_TOKEN = 'Bearer goodtoken';
 
@@ -70,7 +70,7 @@ export function makeEnv(overrides: Partial<Env> = {}): Env {
     MAIL_URL: MAIL_ORIGIN,
     ENVIRONMENT: 'production',
     ACCOUNTS_INTERNAL_TOKEN: ACCOUNTS_TOKEN,
-    RESEND_API_KEY: RESEND_KEY,
+    BREVO_API_KEY: BREVO_KEY,
     DAILY_SEND_LIMIT: '2',
     ...overrides,
   };
@@ -109,8 +109,8 @@ export function writeInit(method: string, body: unknown): RequestInit {
 
 /**
  * The `/api/oauth/userinfo` body a Bansify Mail token really produces (see
- * Bansify/accounts `cloudflare-worker/src/routes/oauth.ts` and migration
- * 0014): `client_id`/`aud` name the app, and `scopes` carries the granted set.
+ * Bansify/accounts `cloudflare-worker/src/routes/oauth.ts` and migration 0014):
+ * `client_id`/`aud` name the app, and `scopes` carries the granted set.
  * Overrides let a test mint a token for another app or drop a scope.
  */
 export function oauthUserInfo(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -162,11 +162,11 @@ export function accountsStub(s: Seen): Response | null {
   return null;
 }
 
-/** Accounts + optional Resend stub. */
+/** Accounts + optional Brevo stub. */
 export function fullStub(s: Seen): Response {
   const accounts = accountsStub(s);
   if (accounts) return accounts;
-  if (s.url.host === 'api.resend.com') return Response.json({ id: 're_msg_1' });
+  if (s.url.host === 'api.brevo.com') return Response.json({ messageId: 'brevo_msg_1' });
   return new Response('x', { status: 599 });
 }
 
