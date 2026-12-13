@@ -3,8 +3,11 @@
 // =============================================================================
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, Maximize2, Minimize2, Send, Trash2, X } from 'lucide-react';
+import { ChevronLeft, Maximize2, Minimize2, Paperclip, Send, Trash2, X } from 'lucide-react';
 import { useMail } from '../context/MailContext';
+import { mailApi } from '../services/mailApi';
+import { formatBytes } from '../lib/attachments';
+import type { EmailAttachment } from '../types/email';
 import { collectRecentContacts, parseRecipientTokens } from '../lib/addressBook';
 import { ComposeFormatToolbar, RecipientFieldRow, renderSimpleBodyHtml } from './ComposeFields';
 
@@ -33,7 +36,45 @@ export const ComposeModal: React.FC = () => {
   const [isSending, setIsSending] = useState(false);
   const [recipientError, setRecipientError] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
+  const [attachments, setAttachments] = useState<EmailAttachment[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // A different draft means a different attachment set; staged files stay on the
+  // server until the user removes them or the send promotes them.
+  useEffect(() => {
+    setAttachments([]);
+  }, [composeState.data.id]);
+
+  const handlePickFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setIsUploading(true);
+    try {
+      for (const file of Array.from(files)) {
+        if (file.size > 10 * 1024 * 1024) {
+          showToast(`${file.name} is larger than 10 MB`);
+          continue;
+        }
+        const { attachment } = await mailApi.uploadAttachment(file);
+        setAttachments((prev) => [...prev, attachment]);
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not upload that file.');
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveAttachment = async (id: string) => {
+    setAttachments((prev) => prev.filter((item) => item.id !== id));
+    try {
+      await mailApi.deleteAttachment(id);
+    } catch {
+      showToast('Could not remove that attachment.');
+    }
+  };
 
   const recentContacts = useMemo(
     () => collectRecentContacts(emails, currentUser.email),
@@ -159,6 +200,8 @@ export const ComposeModal: React.FC = () => {
     const payload = {
       ...updatedData,
       bodyHtml: renderSimpleBodyHtml(updatedData.body),
+      attachmentIds: attachments.map((item) => item.id).filter((id): id is string => Boolean(id)),
+      attachments,
     };
     setIsSending(true);
     try {
@@ -347,6 +390,30 @@ export const ComposeModal: React.FC = () => {
           />
         </div>
 
+        {(attachments.length > 0 || isUploading) && (
+          <div className="flex flex-wrap gap-2">
+            {attachments.map((item) => (
+              <span
+                key={item.id ?? item.name}
+                className="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-[11px] text-light-on-surface dark:text-dark-on-surface"
+              >
+                <Paperclip className="w-3 h-3 opacity-70" />
+                <span className="max-w-[180px] truncate">{item.name}</span>
+                <span className="opacity-60">{formatBytes(item.size)}</span>
+                <button
+                  type="button"
+                  onClick={() => item.id && void handleRemoveAttachment(item.id)}
+                  className="p-0.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                  aria-label={`Remove ${item.name}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+            {isUploading && <span className="text-[11px] opacity-70 self-center">Uploading…</span>}
+          </div>
+        )}
+
         <div className="flex-1 min-h-[200px] rounded-2xl bg-light-surface-container dark:bg-dark-surface-container px-4 py-3 flex flex-col">
           <ComposeFormatToolbar
             showSignatureInsert={Boolean(userPreferences.signature && !data.body.includes(userPreferences.signature))}
@@ -395,6 +462,26 @@ export const ComposeModal: React.FC = () => {
             <Trash2 className="w-4 h-4" />
             <span>Discard</span>
           </button>
+
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => void handlePickFiles(e.target.files)}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high text-xs font-semibold text-light-on-surface dark:text-dark-on-surface transition-colors disabled:opacity-50 cursor-pointer"
+              aria-label="Attach files"
+              title="Attach files"
+            >
+              <Paperclip className="w-4 h-4" />
+            </button>
+          </div>
 
           <button
             type="button"

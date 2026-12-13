@@ -10,6 +10,7 @@
 // =============================================================================
 
 import { HttpError } from '../http';
+import { toBase64 } from '../compose-attachments';
 import type { OutboundMail } from './types';
 
 const RESEND_URL = 'https://api.resend.com/emails';
@@ -28,6 +29,13 @@ export async function sendViaResend(apiKey: string, mail: OutboundMail): Promise
   if (mail.inReplyTo) headers['In-Reply-To'] = mail.inReplyTo;
   if (mail.references) headers.References = mail.references;
   if (Object.keys(headers).length) payload.headers = headers;
+  if (mail.attachments?.length) {
+    payload.attachments = mail.attachments.map((file) => ({
+      filename: file.filename,
+      content: toBase64(file.content),
+      content_type: file.type,
+    }));
+  }
 
   let res: Response;
   try {

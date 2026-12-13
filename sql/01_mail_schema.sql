@@ -119,3 +119,16 @@ CREATE TABLE IF NOT EXISTS mail_user_prefs (
   undo_send_seconds     INTEGER NOT NULL DEFAULT 5,
   updated_at            TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS mail_attachment_uploads (
+  id         TEXT PRIMARY KEY,
+  username   TEXT NOT NULL,
+  name       TEXT NOT NULL,
+  type       TEXT NOT NULL,
+  size       INTEGER NOT NULL,
+  object_key TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_attachment_uploads_user
+  ON mail_attachment_uploads (username, created_at);

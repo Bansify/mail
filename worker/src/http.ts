@@ -78,6 +78,42 @@ export function assertSafeWrite(request: Request, config: Config): void {
   }
 }
 
+/**
+ * Bodyless writes (DELETE). Only the origin check applies: there is no body to
+ * parse, so a content-type requirement would reject a correct request.
+ */
+export function assertSafeDelete(request: Request, config: Config): void {
+  const auth = request.headers.get('authorization') || '';
+  if (/^bearer\s+\S+/i.test(auth)) return;
+  const origin = request.headers.get('origin');
+  if (!origin || !config.allowedOrigins.includes(origin)) {
+    throw new HttpError(403, 'bad_origin', 'Write request from an unknown origin.');
+  }
+}
+
+/**
+ * File uploads: the same origin check as `assertSafeWrite`, but multipart or raw
+ * bytes instead of JSON. A cross-site HTML form cannot set these content types
+ * without a CORS preflight, so the origin check still keeps CSRF out.
+ */
+export function assertSafeUpload(request: Request, config: Config): void {
+  const auth = request.headers.get('authorization') || '';
+  if (/^bearer\s+\S+/i.test(auth)) return;
+  const origin = request.headers.get('origin');
+  if (!origin || !config.allowedOrigins.includes(origin)) {
+    throw new HttpError(403, 'bad_origin', 'Write request from an unknown origin.');
+  }
+  const type = (request.headers.get('content-type') || '').toLowerCase();
+  const allowed =
+    type.startsWith('multipart/form-data') ||
+    type.startsWith('application/octet-stream') ||
+    type.startsWith('image/') ||
+    type.startsWith('application/pdf');
+  if (!allowed) {
+    throw new HttpError(415, 'unsupported_media_type', 'Send the file as multipart/form-data.');
+  }
+}
+
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 /** Bounded fixed-window per-isolate rate limiter for sensitive API routes. */
