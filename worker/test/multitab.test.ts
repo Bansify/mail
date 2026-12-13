@@ -20,7 +20,7 @@ const SLOTS = [
 function multiAccountStub(): Stub {
   return (s) => {
     if (s.url.host !== 'accounts.test') {
-      if (s.url.host === 'api.resend.com') return Response.json({ id: 're_multitab' });
+      if (s.url.host === 'api.brevo.com') return Response.json({ id: 'brevo_multitab' });
       return new Response('x', { status: 599 });
     }
     if (s.url.pathname === '/api/auth/me') {
@@ -134,8 +134,8 @@ test('sending from tab B uses bob as the From, and stores it under bob', async (
   assert.equal(row?.from_email, 'bob@bansify.com');
 
   // The send went out under the account the tab selected, not the other one.
-  const resend = h.seen.find((s) => s.url.host === 'api.resend.com');
-  assert.match(String(resend?.body), /bob@bansify\.com/);
+  const brevo = h.seen.find((s) => s.url.host === 'api.brevo.com');
+  assert.match(String(brevo?.body), /bob@bansify\.com/);
 });
 
 test('the ?authuser= query works for a first hard navigation (no header yet)', async () => {
