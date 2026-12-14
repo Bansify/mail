@@ -63,6 +63,7 @@ export interface Env {
   // Secrets
   ACCOUNTS_INTERNAL_TOKEN?: string;
   RESEND_API_KEY?: string;
+  BREVO_API_KEY?: string;
   B2_KEY_ID?: string;
   B2_APPLICATION_KEY?: string;
 }

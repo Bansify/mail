@@ -29,7 +29,7 @@ export interface OutboundMail {
 }
 
 /** The providers this Worker knows how to talk to. */
-export type SendProviderName = 'resend' | 'cloudflare';
+export type SendProviderName = 'resend' | 'brevo' | 'cloudflare';
 
 /** What the route needs back: a provider id worth storing with the Sent copy. */
 export interface SendOutcome {

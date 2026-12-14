@@ -84,6 +84,7 @@ ALLOWED_ORIGINS = ""
 DAILY_SEND_LIMIT = "30"
 # Which outbound provider to use. Leave unset to auto-detect (Resend key first).
 # MAIL_SEND_PROVIDER = "resend"
+# MAIL_SEND_PROVIDER = "brevo"   # needs BREVO_API_KEY (xkeysib- API key, not xsmtpsib-)
 # Inbound messages above this size are rejected at SMTP time (10 MB).
 MAX_INBOUND_BYTES = "10485760"
 

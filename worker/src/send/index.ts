@@ -5,8 +5,9 @@
 // send this message"; this module answers with the configured adapter:
 //
 //   MAIL_SEND_PROVIDER = "resend"      -> Resend API  (needs RESEND_API_KEY)
+//   MAIL_SEND_PROVIDER = "brevo"       -> Brevo API   (needs BREVO_API_KEY)
 //   MAIL_SEND_PROVIDER = "cloudflare"  -> send_email binding (needs EMAIL)
-//   unset                              -> auto: Resend key first, then the
+//   unset                              -> auto: Resend key, then Brevo, then the
 //                                         Cloudflare binding, else "not set up"
 //
 // An explicitly named provider that is not configured is a hard 503, never a
@@ -16,13 +17,14 @@
 
 import type { Env } from '../config';
 import { HttpError } from '../http';
+import { sendViaBrevo } from './brevo';
 import { sendViaCloudflare } from './cloudflare';
 import { sendViaResend } from './resend';
 import type { OutboundMail, SendOutcome, SendProviderName } from './types';
 
 export type { OutboundMail, SendProviderName } from './types';
 
-const KNOWN: readonly SendProviderName[] = ['resend', 'cloudflare'];
+const KNOWN: readonly SendProviderName[] = ['resend', 'brevo', 'cloudflare'];
 
 /** The provider this deployment can actually use, or null when none is ready. */
 export function configuredSendProvider(env: Env): SendProviderName | null {
@@ -35,12 +37,14 @@ export function configuredSendProvider(env: Env): SendProviderName | null {
       return null;
     }
     if (explicit === 'resend') return env.RESEND_API_KEY?.trim() ? 'resend' : null;
+    if (explicit === 'brevo') return env.BREVO_API_KEY?.trim() ? 'brevo' : null;
     return env.EMAIL ? 'cloudflare' : null;
   }
 
   // Unset: keep the historical default (Resend) so nothing changes for the
   // deployment that already works, then fall back to the binding.
   if (env.RESEND_API_KEY?.trim()) return 'resend';
+  if (env.BREVO_API_KEY?.trim()) return 'brevo';
   if (env.EMAIL) return 'cloudflare';
   return null;
 }
@@ -61,6 +65,12 @@ export async function sendMail(env: Env, provider: SendProviderName, mail: Outbo
   if (provider === 'cloudflare') {
     if (!env.EMAIL) requireSendProvider(env);
     const providerId = await sendViaCloudflare(env.EMAIL as NonNullable<Env['EMAIL']>, mail);
+    return { provider, providerId };
+  }
+  if (provider === 'brevo') {
+    const brevoKey = env.BREVO_API_KEY?.trim();
+    if (!brevoKey) requireSendProvider(env);
+    const providerId = await sendViaBrevo(brevoKey as string, mail);
     return { provider, providerId };
   }
   const key = env.RESEND_API_KEY?.trim();
