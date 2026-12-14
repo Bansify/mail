@@ -1,4 +1,4 @@
-# AGENTS.md — rules for working on Bansify Mail
+# AGENTS.md - rules for working on Bansify Mail
 
 Read this before you change anything. Keep it up to date. Do not delete it.
 
@@ -89,10 +89,10 @@ Read `docs/AGENT_NOTES.md` for the decisions still in force, the gates that must
 11d. **Keep the shell responsive.** Use `100dvh` + flex `min-h-0` (no magic pixel heights),
    keep tap targets >= 44px, and keep `SettingsModal`/`ComposeModal` lazy-loaded so the first
    paint stays small.
-12. **File size limit — hard 500 lines, enforced.**
+12. **File size limit - hard 500 lines, enforced.**
     - Every `.ts` / `.tsx` / `.mjs` / `.js` / `.css` / `.html` / `.sql` / `.md` file stays
       **at or below 500 lines**. There is no 800-line escape hatch any more.
-    - If a file crosses 500, split it **in the same session** — never "later".
+    - If a file crosses 500, split it **in the same session** - never "later".
     - When you find an existing file over 500, split it as part of your change.
     - Splitting must be **behaviour-preserving**: same exported names, same logic, same
       error messages, same user-visible text, same tests passing. Move code; do not rewrite

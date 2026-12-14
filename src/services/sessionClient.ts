@@ -12,7 +12,7 @@
 // Rules that matter for security and for the UI:
 //   * the account selector is part of the key, so /u/0 and /u/1 never share an
 //     answer (late results cannot cross accounts);
-//   * nothing is cached once the request settles — no long-lived authenticated
+//   * nothing is cached once the request settles - no long-lived authenticated
 //     payload lives in memory, storage or a service worker;
 //   * every caller releases when it stops caring (unmount, account change) and
 //     the LAST release aborts the network call, so an abandoned request cannot

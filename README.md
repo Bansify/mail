@@ -6,9 +6,9 @@ your address comes from your username
 - **Web app**: React + Vite + Tailwind PWA (`src/`).
 - **Mail Worker** (`worker/`): Cloudflare Worker. REST API under `/api/*`, plus the inbound
   Email handler.
-- **Storage**: **Cloudflare D1** (`mail` database, binding `DB`) — 100% native, zero Supabase.
+- **Storage**: **Cloudflare D1** (`mail` database, binding `DB`) - 100% native, zero Supabase.
   Message bodies are gzip-compressed, so a free 500 MB database holds roughly 250,000 emails.
-- **Outbound**: one pluggable provider (`worker/src/send/`) — Resend by default, Cloudflare
+- **Outbound**: one pluggable provider (`worker/src/send/`) - Resend by default, Cloudflare
   Email Sending optional. Called only from the Worker; see [docs/SENDING.md](docs/SENDING.md).
 
 Folders: **Inbox, Starred, Sent, Drafts, Archive, Trash**.
@@ -16,7 +16,7 @@ Folders: **Inbox, Starred, Sent, Drafts, Archive, Trash**.
 **Several accounts, one browser.** Up to six Bansify accounts can stay signed in, exactly like
 Gmail: every tab owns one account (`/u/0/`, `/u/1/`, …), and the profile avatar opens the
 *shared* Bansify account menu hosted by Accounts
-(`${accountsWebOrigin}/widget/account-menu.js`) — the same sheet Accounts, Store and Console
+(`${accountsWebOrigin}/widget/account-menu.js`) - the same sheet Accounts, Store and Console
 show. Mail supplies the data and the handlers; it does not draw a second menu.
 
 **Smart retention** (per user, in Settings): latest **500** (default), latest **1,500**, or
@@ -44,7 +44,7 @@ npm run dev                          # web app on http://localhost:3000 (proxies
 ```
 
 Prefer Wrangler's own local D1? Use `npm run worker:dev` instead of `preview:api`. Both
-bootstrap the schema automatically — no SQL step, no database account.
+bootstrap the schema automatically - no SQL step, no database account.
 
 Without a signed-in Accounts session the app sends you to Accounts. For local work set
 `DEV_AUTH_USERNAME` in `worker/.dev.vars` (development only).
@@ -92,7 +92,7 @@ only:
 
 `AUTH_HUB_URL` is the base for every server-side Accounts call and must reach the Accounts
 Worker (`https://api.bansify.com`, its Custom Domain). `AUTH_SIGNIN_URL` is used only for
-browser-facing links — the sign-in redirect and `accountUrl` — and falls back to
+browser-facing links - the sign-in redirect and `accountUrl` - and falls back to
 `AUTH_HUB_URL` when unset.
 
 Nothing in the code hardcodes the domain. Fallback defaults may use `bansify.com`.
@@ -104,7 +104,7 @@ route, Email Routing and verification. Do not enable Email Routing until the Acc
 endpoint is confirmed working.
 
 The Worker is named `mail` in the Cloudflare dashboard and `worker/wrangler.toml` says
-`name = "mail"`. Keep the two equal — Git deploys hide a mismatch, but local commands
+`name = "mail"`. Keep the two equal - Git deploys hide a mismatch, but local commands
 (`npm run worker:deploy`, `npm run worker:secrets:list`) would target the wrong Worker.
 
 ## Docs
