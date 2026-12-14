@@ -17,6 +17,14 @@ export interface AttachmentMeta {
   name: string;
   type: string;
   size: number;
+  /** Stable id used by the download route. Absent on rows stored before B2. */
+  id?: string;
+  /** B2 object key, always under `mail/attachments/<username>/`. */
+  key?: string;
+  /** Inline `cid:` value, without angle brackets, when the part was inline. */
+  contentId?: string;
+  /** Why the bytes were not stored, e.g. "too_large" or "too_many". */
+  skippedReason?: string;
 }
 
 /** Row shape as stored in D1 `mail_messages` (only the columns we read). */

@@ -2,6 +2,30 @@
 
 Updated every session. Newest first.
 
+## 2026-12-13 — Backblaze B2 attachments: inbound storage and authenticated download (PR 1 of 3)
+
+**Owner request:** replace the "no storage" placeholder with real Backblaze B2 attachments (the shared `bansify` bucket), keeping D1 free of bytes and keeping every download behind Cloudflare.
+
+**What changed**
+
+- **`worker/src/b2.ts` (new):** zero-dependency AWS SigV4 client over WebCrypto with path-style URLs (the bucket name is mixed case), `b2Configured`, `b2PutObject`, `b2GetObject`, `b2DeleteObject`, plus the caps (15 MB per file, 25 MB per message, 10 files) and the `mail/attachments/` prefix.
+- **`worker/src/inbound.ts`:** the message id is now generated before the row is written, so attachment keys can be built first. Bytes upload to `mail/attachments/<username>/<messageId>/<attId>_<name>`; a part over a cap, a failed upload, or a deployment without B2 keeps its metadata with a `skippedReason` instead of dropping the message. Inline parts keep a cleaned `contentId`.
+- **`worker/src/attachments.ts` (new):** the authenticated download handler, split out of `index.ts` to stay under the 500-line rule. It checks the mailbox, the key prefix, returns `attachment` by default, allows `inline` only for raster images (never SVG), and sets `nosniff`, `private, max-age=3600` and `default-src 'none'`.
+- **`worker/src/index.ts`:** one route line for `GET /api/mail/messages/:id/attachments/:attId`, with the rest moved into `attachments.ts`.
+- **`worker/src/config.ts`, `worker/src/mail-types.ts`, `worker/wrangler.toml`:** B2 env values and secrets, and the optional `id`/`key`/`contentId`/`skippedReason` fields on `AttachmentMeta` (old rows still parse).
+- **`src/lib/attachments.ts` (new), `src/components/EmailDetail.tsx`, `src/types/email.ts`:** real attachment cards with a Download link, honest notes for skipped files, and `cid:` placeholders rewritten to the proxied inline URL.
+- **`AGENTS.md`:** rule 8 now describes B2 storage and its caps; rule 3 lists the two new secrets.
+
+**Verification (2026-12-13, sandbox with Node 20)**
+
+- `npm run check:sizes` pass (134 files, none over 500; `worker/src/index.ts` was split at 544 lines).
+- `npm run lint` pass (root and worker `tsc`).
+- `npm run test:config` pass, `npm run test:language` pass.
+- Worker suite: 157 tests pass, including the new `worker/test/attachments-b2.test.ts` (5 tests: inbound upload, PDF download headers, inline allowlist, cross-mailbox 404, no-B2 fallback). Run with a temporary `sql.js` shim because this sandbox has Node 20 and the suite needs `node:sqlite`.
+- **Not run here:** `npm run build` (Vite fails in this 1.6 GB sandbox with a WebAssembly out-of-memory error, not a code error), `npm run test:d1`, `npm run test:ui` (needs the API preview server). Deployment was not performed; `B2_KEY_ID` and `B2_APPLICATION_KEY` must be added to the `mail` Worker first.
+
+## 2026-12-10 — Reliability, security, threading, Spam, preferences & UI polish (R2 skipped)
+
 ## 2026-12-10 - Reliability, security, threading, Spam, preferences & UI polish (R2 skipped)
 
 **Owner request:** fix all major backend and frontend gaps across Bansify Mail to bring it to production quality, while strictly omitting Cloudflare R2 attachment upload/download UI (keeping metadata honest and documenting future R2 integration).

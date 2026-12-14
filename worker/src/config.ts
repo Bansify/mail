@@ -51,12 +51,20 @@ export interface Env {
    */
   MAIL_SEND_PROVIDER?: string;
 
+  // Backblaze B2 (shared bucket with the Accounts Worker). Public config plus
+  // two secrets; `b2Configured()` in worker/src/b2.ts decides if storage is on.
+  B2_ENDPOINT?: string;
+  B2_REGION?: string;
+  B2_BUCKET?: string;
+
   // Local-only (.dev.vars). Ignored unless ENVIRONMENT=development.
   DEV_AUTH_USERNAME?: string;
 
   // Secrets
   ACCOUNTS_INTERNAL_TOKEN?: string;
   RESEND_API_KEY?: string;
+  B2_KEY_ID?: string;
+  B2_APPLICATION_KEY?: string;
 }
 
 export interface Config {

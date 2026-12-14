@@ -16,7 +16,9 @@
 //
 // Free-tier guards:
 //   - Messages above MAX_INBOUND_BYTES are rejected (SMTP 552).
-//   - Attachment BYTES are never stored. We keep only name/type/size metadata.
+//   - Attachment BYTES go to Backblaze B2 under `mail/attachments/<user>/<id>/`,
+//     never into D1. Caps live in worker/src/b2.ts; anything over a cap keeps its
+//     metadata with a `skippedReason` so the reader can explain the gap.
 //   - Body text and HTML are truncated to fixed limits BEFORE gzip, so no row
 //     can ever approach Cloudflare D1's 2 MB row ceiling.
 // =============================================================================
@@ -37,6 +39,14 @@ import {
 } from './mail';
 import { enforceRetention, getSettings, usedBytes } from './retention';
 import { normalizeUsername } from './session';
+import {
+  b2Configured,
+  b2PutObject,
+  MAIL_PREFIX,
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS_PER_MESSAGE,
+  MAX_ATTACHMENTS_TOTAL_BYTES,
+} from './b2';
 
 const MAX_SUBJECT_CHARS = 998;
 
@@ -53,6 +63,84 @@ function attachmentSize(content: string | ArrayBuffer | Uint8Array | undefined):
 function sanitizeFilename(name: string | undefined | null): string {
   const base = (name || 'attachment').replace(/[\r\n\\/]+/g, '_').trim();
   return truncate(base || 'attachment', 255);
+}
+
+/** Object keys stay ASCII: anything else could collide or need re-encoding. */
+function safeObjectName(name: string): string {
+  const cleaned = name.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
+  return truncate(cleaned || 'file', 120);
+}
+
+function attachmentBytes(content: string | ArrayBuffer | Uint8Array | undefined): Uint8Array {
+  if (!content) return new Uint8Array(0);
+  if (typeof content === 'string') return new TextEncoder().encode(content);
+  if (content instanceof Uint8Array) return content;
+  return new Uint8Array(content);
+}
+
+/** Inline parts carry `<id@host>`; the reader matches on the bare id. */
+function cleanContentId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const bare = value.replace(/[<>\s]/g, '');
+  return bare ? bare.slice(0, 255) : null;
+}
+
+/**
+ * Store attachment bytes in B2 and return the metadata written to D1.
+ * A failed upload never rejects the whole message: the row keeps the metadata
+ * with `skippedReason`, so the recipient still receives the mail body.
+ */
+async function storeAttachments(
+  env: Env,
+  username: string,
+  messageId: string,
+  parts: Array<{ filename?: string | null; mimeType?: string; content?: string | ArrayBuffer | Uint8Array; contentId?: string }>,
+): Promise<AttachmentMeta[]> {
+  const out: AttachmentMeta[] = [];
+  let stored = 0;
+  let total = 0;
+
+  for (const part of parts) {
+    const name = sanitizeFilename(part.filename);
+    const type = part.mimeType || 'application/octet-stream';
+    const size = attachmentSize(part.content);
+    const meta: AttachmentMeta = { name, type, size };
+    const contentId = cleanContentId(part.contentId);
+    if (contentId) meta.contentId = contentId;
+
+    if (!b2Configured(env)) {
+      meta.skippedReason = 'storage_off';
+      out.push(meta);
+      continue;
+    }
+    if (stored >= MAX_ATTACHMENTS_PER_MESSAGE) {
+      meta.skippedReason = 'too_many';
+      out.push(meta);
+      continue;
+    }
+    if (size === 0 || size > MAX_ATTACHMENT_BYTES || total + size > MAX_ATTACHMENTS_TOTAL_BYTES) {
+      meta.skippedReason = 'too_large';
+      out.push(meta);
+      continue;
+    }
+
+    const id = crypto.randomUUID();
+    const key = `${MAIL_PREFIX}${username}/${messageId}/${id}_${safeObjectName(name)}`;
+    try {
+      await b2PutObject(env, key, attachmentBytes(part.content), type);
+      meta.id = id;
+      meta.key = key;
+      stored += 1;
+      total += size;
+    } catch {
+      // Status only: the key contains the recipient username, never log it.
+      console.error('inbound_attachment_upload_failed');
+      meta.skippedReason = 'upload_failed';
+    }
+    out.push(meta);
+  }
+
+  return out;
 }
 
 /** Split "local@domain" and return the local part only when the domain is ours. */
@@ -185,11 +273,9 @@ export async function handleInbound(message: ForwardableEmailMessage, config: Co
     return;
   }
 
-  const attachments: AttachmentMeta[] = (parsed.attachments || []).map((a) => ({
-    name: sanitizeFilename(a.filename),
-    type: a.mimeType || 'application/octet-stream',
-    size: attachmentSize(a.content),
-  }));
+  // The id is generated here so attachment keys can be built before the row exists.
+  const messageId = crypto.randomUUID();
+  const attachments = await storeAttachments(env, username, messageId, parsed.attachments || []);
 
   const rawText = truncate((parsed.text || '').trimEnd(), MAX_STORED_TEXT_CHARS);
   const bodyHtml = parsed.html ? truncate(parsed.html, MAX_STORED_HTML_CHARS) : null;
@@ -223,6 +309,7 @@ export async function handleInbound(message: ForwardableEmailMessage, config: Co
     }
 
     await insertMessage(db, {
+      id: messageId,
       username,
       folder: deliverAsSpam ? 'trash' : 'inbox',
       fromEmail,
