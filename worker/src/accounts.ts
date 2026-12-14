@@ -55,7 +55,7 @@ export function parseSwitchRequest(raw: unknown): SwitchRequest {
   const authuser = rawAuthuser && /^\d$/.test(rawAuthuser) ? Number(rawAuthuser) : undefined;
   // `id` must be a slot letter; a numeric id would be a client bug we do not
   // want to forward as a slot value.
-  if (body.id !== undefined && (!id || !/^[a-f]$/.test(id))) {
+  if (body.id !== undefined && (!id || !/^[a-e]$/.test(id))) {
     throw new HttpError(400, 'bad_request', 'Unknown account.');
   }
   if (!id && authuser === undefined) {
@@ -217,7 +217,7 @@ export async function switchAccount(
   const index =
     typeof target.authuser === 'number'
       ? target.authuser
-      : target.id && /^[a-f]$/.test(target.id)
+      : target.id && /^[a-e]$/.test(target.id)
         ? target.id.charCodeAt(0) - 97
         : null;
   if (upstream.status === 409) {
@@ -301,8 +301,8 @@ export async function signOutAccount(
 export function addAccountUrl(config: Config, session: Session, nextIndex?: number): string {
   const index =
     typeof nextIndex === 'number' && nextIndex >= 0
-      ? Math.min(nextIndex, 5)
-      : Math.min(session.accounts.length, 5);
+      ? Math.min(nextIndex, 4)
+      : Math.min(session.accounts.length, 4);
   const next = `${config.mailUrl}/u/${index}/`;
   const qs = new URLSearchParams({ add: '1', login: '1', authuser: String(index), next });
   return `${config.authSigninUrl}/signin?${qs.toString()}`;

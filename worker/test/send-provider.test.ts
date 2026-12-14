@@ -1,8 +1,8 @@
-// Sending is provider-neutral: Resend or Cloudflare Email Sending.
+// Sending is provider-neutral: Brevo or Cloudflare Email Sending.
 //
-// The route must behave exactly the same either way - same 429s, same 502s,
-// same Sent copy, same "not configured" 503 - so these tests drive the real
-// handler with a fake `send_email` binding and compare it to the Resend path.
+// The route must behave exactly the same either way — same 429s, same 502s,
+// same Sent copy, same "not configured" 503 — so these tests drive the real
+// handler with a fake `send_email` binding and compare it to the Brevo path.
 //
 // Run: npm run test:worker
 
@@ -55,32 +55,32 @@ function send(env: Env) {
   return worker.fetch(authed('/api/mail/send', writeInit('POST', sendBody)), env);
 }
 
-const resendCalls = () => h.seen.filter((s) => s.url.host === 'api.resend.com').length;
+const brevoCalls = () => h.seen.filter((s) => s.url.host === 'api.brevo.com').length;
 
-test('the default deployment still sends through Resend and says so', async () => {
+test('the default deployment sends through Brevo and says so', async () => {
   h.stub = fullStub;
   const res = await send(h.env);
   assert.equal(res.status, 201);
   const body = await res.json();
-  assert.equal(body.provider, 'resend');
-  assert.equal(resendCalls(), 1);
-  assert.equal(await countRows("folder = 'sent' AND provider_id = 're_msg_1'"), 1, 'provider id is stored');
+  assert.equal(body.provider, 'brevo');
+  assert.equal(brevoCalls(), 1);
+  assert.equal(await countRows("folder = 'sent' AND provider_id = 'brevo_msg_1'"), 1, 'provider id is stored');
 });
 
-test('MAIL_SEND_PROVIDER=cloudflare uses the binding and never calls Resend', async () => {
+test('MAIL_SEND_PROVIDER=cloudflare uses the binding and never calls Brevo', async () => {
   h.stub = fullStub;
   const { binding, calls } = fakeBinding();
-  h.env = makeEnv({ MAIL_SEND_PROVIDER: 'cloudflare', EMAIL: binding, RESEND_API_KEY: undefined });
+  h.env = makeEnv({ MAIL_SEND_PROVIDER: 'cloudflare', EMAIL: binding, BREVO_API_KEY: undefined });
 
   const res = await send(h.env);
   assert.equal(res.status, 201);
   const body = await res.json();
   assert.equal(body.provider, 'cloudflare');
-  assert.equal(resendCalls(), 0, 'no vendor API call when the binding is configured');
+  assert.equal(brevoCalls(), 0, 'no vendor API call when the binding is configured');
 
   assert.equal(calls.length, 1);
   const message = calls[0];
-  assert.equal(message.from, 'alice@bansify.com', 'From is username@APP_DOMAIN, like the Resend path');
+  assert.equal(message.from, 'alice@bansify.com', 'From is username@APP_DOMAIN, like the Brevo path');
   assert.deepEqual(message.to, ['bob@example.com']);
   assert.deepEqual(message.cc, ['carol@example.com']);
   assert.equal(message.subject, 'Hi');
@@ -105,34 +105,34 @@ test('an explicit provider that is not configured is a clear 503, never a silent
   assert.equal(typo.status, 503);
   assert.equal((await typo.json()).error, 'sending_not_configured');
 
-  assert.equal(resendCalls(), 0, 'nothing was sent by either path');
+  assert.equal(brevoCalls(), 0, 'nothing was sent by either path');
   assert.equal(await countRows("folder = 'sent'"), 0);
 });
 
-test('with no MAIL_SEND_PROVIDER the binding is used when there is no Resend key', async () => {
+test('with no MAIL_SEND_PROVIDER the binding is used when there is no Brevo key', async () => {
   h.stub = fullStub;
   const { binding, calls } = fakeBinding();
-  h.env = makeEnv({ RESEND_API_KEY: undefined, EMAIL: binding });
+  h.env = makeEnv({ BREVO_API_KEY: undefined, EMAIL: binding });
   assert.equal(configuredSendProvider(h.env), 'cloudflare');
 
   const res = await send(h.env);
   assert.equal(res.status, 201);
   assert.equal(calls.length, 1);
-  assert.equal(resendCalls(), 0);
+  assert.equal(brevoCalls(), 0);
 });
 
 test('binding failures keep Mail error codes: rate limit is 429, anything else 502', async () => {
   h.stub = fullStub;
 
   const limited = fakeBinding({ code: 'E_RATE_LIMIT_EXCEEDED' });
-  h.env = makeEnv({ MAIL_SEND_PROVIDER: 'cloudflare', EMAIL: limited.binding, RESEND_API_KEY: undefined });
+  h.env = makeEnv({ MAIL_SEND_PROVIDER: 'cloudflare', EMAIL: limited.binding, BREVO_API_KEY: undefined });
   const res429 = await send(h.env);
   assert.equal(res429.status, 429);
   assert.equal((await res429.json()).error, 'provider_rate_limited');
   assert.equal(await countRows("folder = 'sent'"), 0, 'a failed send is not saved as Sent');
 
   const failed = fakeBinding({ code: 'E_DELIVERY_FAILED' });
-  h.env = makeEnv({ MAIL_SEND_PROVIDER: 'cloudflare', EMAIL: failed.binding, RESEND_API_KEY: undefined });
+  h.env = makeEnv({ MAIL_SEND_PROVIDER: 'cloudflare', EMAIL: failed.binding, BREVO_API_KEY: undefined });
   const res502 = await send(h.env);
   assert.equal(res502.status, 502);
   const body = await res502.json();
@@ -144,7 +144,7 @@ test('binding failures keep Mail error codes: rate limit is 429, anything else 5
 test('the daily cap, validation and the Sent copy work the same on the binding path', async () => {
   h.stub = fullStub;
   const { binding, calls } = fakeBinding();
-  h.env = makeEnv({ MAIL_SEND_PROVIDER: 'cloudflare', EMAIL: binding, RESEND_API_KEY: undefined, DAILY_SEND_LIMIT: '1' });
+  h.env = makeEnv({ MAIL_SEND_PROVIDER: 'cloudflare', EMAIL: binding, BREVO_API_KEY: undefined, DAILY_SEND_LIMIT: '1' });
   await (await import('./helpers.ts')).seedMessage({ folder: 'sent', daysAgo: 0 });
 
   const capped = await send(h.env);
@@ -156,7 +156,7 @@ test('the daily cap, validation and the Sent copy work the same on the binding p
 test('health names the provider without printing a credential', async () => {
   h.stub = fullStub;
   const { binding } = fakeBinding();
-  h.env = makeEnv({ MAIL_SEND_PROVIDER: 'cloudflare', EMAIL: binding, RESEND_API_KEY: undefined });
+  h.env = makeEnv({ MAIL_SEND_PROVIDER: 'cloudflare', EMAIL: binding, BREVO_API_KEY: undefined });
 
   const res = await worker.fetch(req('/api/health'), h.env);
   const body = await res.json();
@@ -165,7 +165,7 @@ test('health names the provider without printing a credential', async () => {
   const text = JSON.stringify(body);
   assert.equal(text.includes('re_'), false, 'no key prefix anywhere in the health body');
 
-  h.env = makeEnv({ RESEND_API_KEY: undefined });
+  h.env = makeEnv({ BREVO_API_KEY: undefined });
   const empty = await (await worker.fetch(req('/api/health'), h.env)).json();
   assert.equal(empty.send.provider, null);
 });

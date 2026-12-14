@@ -25,7 +25,7 @@ import type { Env } from '../src/config.ts';
 export const ORIGINAL_FETCH = globalThis.fetch;
 export const MAIL_ORIGIN = 'https://mail.test';
 export const ACCOUNTS_TOKEN = 'mail_internal_TEST_ONLY';
-export const RESEND_KEY = 're_TEST_ONLY';
+export const BREVO_KEY = 'xkeysib-TEST_ONLY';
 /** Bearer token the stubs treat as a valid Bansify Mail OAuth access token. */
 export const MAIL_TOKEN = 'Bearer goodtoken';
 
@@ -70,7 +70,7 @@ export function makeEnv(overrides: Partial<Env> = {}): Env {
     MAIL_URL: MAIL_ORIGIN,
     ENVIRONMENT: 'production',
     ACCOUNTS_INTERNAL_TOKEN: ACCOUNTS_TOKEN,
-    RESEND_API_KEY: RESEND_KEY,
+    BREVO_API_KEY: BREVO_KEY,
     DAILY_SEND_LIMIT: '2',
     ...overrides,
   };
@@ -166,7 +166,7 @@ export function accountsStub(s: Seen): Response | null {
 export function fullStub(s: Seen): Response {
   const accounts = accountsStub(s);
   if (accounts) return accounts;
-  if (s.url.host === 'api.resend.com') return Response.json({ id: 're_msg_1' });
+  if (s.url.host === 'api.brevo.com') return Response.json({ messageId: 'brevo_msg_1' });
   return new Response('x', { status: 599 });
 }
 

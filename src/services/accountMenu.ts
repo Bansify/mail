@@ -67,7 +67,7 @@ function trimOrigin(raw: string): string {
  * an absolute URL) keeps Ctrl/Cmd/middle-click inside the app.
  */
 export function accountHrefFor(account: Pick<AccountSummary, 'authuser'>): string {
-  const index = Number.isInteger(account.authuser) ? Math.min(Math.max(account.authuser, 0), 5) : 0;
+  const index = Number.isInteger(account.authuser) ? Math.min(Math.max(account.authuser, 0), 4) : 0;
   return `/u/${index}/`;
 }
 
@@ -78,7 +78,7 @@ export function accountHrefFor(account: Pick<AccountSummary, 'authuser'>): strin
 export function manageHrefFor(accountsWebOrigin: string, authuser: number, accountUrl?: string): string {
   if (accountUrl && /^https?:\/\//i.test(accountUrl)) return accountUrl;
   const origin = trimOrigin(accountsWebOrigin);
-  const index = Number.isInteger(authuser) ? Math.min(Math.max(authuser, 0), 5) : 0;
+  const index = Number.isInteger(authuser) ? Math.min(Math.max(authuser, 0), 4) : 0;
   return origin ? `${origin}/u/${index}/me` : '';
 }
 

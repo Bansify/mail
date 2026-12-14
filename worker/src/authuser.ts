@@ -19,7 +19,7 @@
 // =============================================================================
 
 /** 0..5 = Google's six browser slots. */
-export const MAX_AUTHUSER = 5;
+export const MAX_AUTHUSER = 4;
 
 const INDEX_RE = /^\d$/;
 const SLOT_RE = /^[a-f]$/;

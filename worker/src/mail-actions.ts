@@ -114,8 +114,6 @@ export interface BatchResult {
 }
 
 export async function batchMessages(env: Env, db: Db, username: string, input: BatchInput): Promise<BatchResult> {
-  const placeholders = input.ids.map(() => '?').join(', ');
-
   if (input.deleteFromTrash) {
     // Permanent delete: the stored files go first, then the rows.
     await deleteObjectsForMessages(env, db, username, input.ids);
@@ -147,12 +145,20 @@ export async function batchMessages(env: Env, db: Db, username: string, input: B
   if (input.moveToArchive) sets.push("folder = 'archive'");
   if (input.moveToInbox) sets.push("folder = 'inbox'");
 
-  const updated = await db.runCount(
-    `UPDATE mail_messages SET ${sets.join(', ')} WHERE to_username = ? AND id IN (${placeholders})`,
-    ...params,
-    username,
-    ...input.ids
-  );
+  // D1 caps a statement at 100 bound parameters. With 100 ids the old single
+  // UPDATE bound 102-103 and failed with 503 db_unavailable ("too many SQL
+  // variables"). 90 ids leaves room for the SET values and the username.
+  let updated = 0;
+  for (let start = 0; start < input.ids.length; start += 90) {
+    const chunk = input.ids.slice(start, start + 90);
+    const chunkPlaceholders = chunk.map(() => '?').join(', ');
+    updated += await db.runCount(
+      `UPDATE mail_messages SET ${sets.join(', ')} WHERE to_username = ? AND id IN (${chunkPlaceholders})`,
+      ...params,
+      username,
+      ...chunk
+    );
+  }
 
   if (updated > 0 && (input.moveToTrash || input.moveToSpam || input.moveToArchive || input.moveToInbox)) {
     await setBatchMetaState(db, username, input.ids, {

@@ -19,7 +19,7 @@
 // that sets only AUTH_HUB_URL keeps working exactly as before.
 //
 // Storage is Cloudflare D1 (`[[d1_databases]] binding = "DB"`), not Supabase.
-// Secrets (ACCOUNTS_INTERNAL_TOKEN, RESEND_API_KEY) are set with
+// Secrets (ACCOUNTS_INTERNAL_TOKEN, BREVO_API_KEY) are set with
 // `wrangler secret put` or in the dashboard. Never put them in wrangler.toml.
 // =============================================================================
 
@@ -46,8 +46,8 @@ export interface Env {
   DAILY_SEND_LIMIT?: string;
   MAX_INBOUND_BYTES?: string;
   /**
-   * Which outbound provider to use: "resend" or "cloudflare". Unset = auto
-   * (Resend key first, then the Cloudflare binding). See worker/src/send/.
+   * Which outbound provider to use: "brevo" (default) or "cloudflare". Unset =
+   * auto (Brevo key first, then the Cloudflare binding). See worker/src/send/.
    */
   MAIL_SEND_PROVIDER?: string;
 
@@ -62,7 +62,7 @@ export interface Env {
 
   // Secrets
   ACCOUNTS_INTERNAL_TOKEN?: string;
-  RESEND_API_KEY?: string;
+  BREVO_API_KEY?: string;
   B2_KEY_ID?: string;
   B2_APPLICATION_KEY?: string;
 }
@@ -134,7 +134,7 @@ export function configStatus(env: Env, _config: Config): Record<string, boolean>
   return {
     d1Binding: Boolean(env.DB),
     accountsInternalToken: Boolean(env.ACCOUNTS_INTERNAL_TOKEN?.trim()),
-    resendApiKey: Boolean(env.RESEND_API_KEY?.trim()),
+    brevoApiKey: Boolean(env.BREVO_API_KEY?.trim()),
     // The optional Cloudflare Email Sending binding. Names only, never values.
     emailBinding: Boolean(env.EMAIL),
   };

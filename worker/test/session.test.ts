@@ -27,7 +27,7 @@ import {
   inboundMessage,
   makeEnv,
   ACCOUNTS_TOKEN,
-  RESEND_KEY,
+  BREVO_KEY,
   parsePatch,
   type Seen,
   type Stub,

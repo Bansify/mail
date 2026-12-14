@@ -13,10 +13,10 @@
 // X-Gothwad-Authuser, and the session route resolves that slot server-side.
 // =============================================================================
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, mailApi, type AccountSummary, type AccountsInfo } from '../services/mailApi';
 import { errorText } from './mailHelpers';
-import { navigateToAccount } from '../services/authuser';
+import { currentAuthUser, navigateToAccount } from '../services/authuser';
 import { clearAllMailboxCaches, dropAccountMailboxCache } from '../services/mailboxCache';
 import type { EmailFolder } from '../types/email';
 
@@ -78,10 +78,20 @@ export function useAccountsSwitcher({
       .finally(() => setIsLoadingAccounts(false));
   }, [applyAccounts]);
 
+  // One attempt per boot. Without this, an empty `accounts: []` kept the effect
+  // re-firing (the session payload arrives with a new identity) and hammered the
+  // endpoint. A manual refresh or a session change resets the flag.
+  const bootAttemptedRef = useRef(false);
+
   useEffect(() => {
     // The session response already carried accounts + unread; only fetch when
     // the app started without them (old Accounts build or a bearer session).
-    if (initial && (initial.accounts.length > 0 || initial.unsupported)) return;
+    if (initial && (initial.accounts.length > 0 || initial.unsupported)) {
+      bootAttemptedRef.current = true;
+      return;
+    }
+    if (bootAttemptedRef.current) return;
+    bootAttemptedRef.current = true;
     refreshAccounts();
   }, [initial, refreshAccounts]);
 
@@ -177,6 +187,14 @@ export function useAccountsSwitcher({
           navigateToAccount(next.authuser, currentFolder);
           onSwitchAccount(next, info.accounts, info.unread);
           resetForAccountSwitch();
+        } else {
+          // Signing out an earlier slot renumbers this one. Follow it, or the URL
+          // keeps a slot that now belongs to a different account and the next
+          // request (or the next account that takes that slot) acts as the wrong user.
+          const stillShown = info.accounts.find((a) => a.id === activeAccountId);
+          if (stillShown && currentAuthUser() !== stillShown.authuser) {
+            navigateToAccount(stillShown.authuser, currentFolder);
+          }
         }
         await onSessionChanged();
       } catch (err) {
@@ -215,11 +233,14 @@ export function useAccountsSwitcher({
   /** Accounts' "add another account" link, picking the first unused slot (0..5). */
   const usedSlots = new Set(accounts.map((a) => a.authuser));
   let nextSlot = 0;
+  // Accounts allows five browser slots (0..4); a sixth is not a valid target.
   while (nextSlot < 5 && usedSlots.has(nextSlot)) nextSlot += 1;
-  const addAccountUrl = `/api/mail/accounts/add?authuser=${nextSlot}`;
+  const hasFreeSlot = nextSlot < 5;
+  const addAccountUrl = hasFreeSlot ? `/api/mail/accounts/add?authuser=${nextSlot}` : null;
 
   return {
     accounts,
+    hasFreeSlot,
     activeAccountId,
     accountUnread,
     accountsUnsupported,

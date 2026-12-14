@@ -248,6 +248,7 @@ export const mailApi = {
       subject?: string;
       unread?: boolean;
       starred?: boolean;
+      hasAttachment?: boolean;
       threadId?: string;
     } = {}
   ) => {
@@ -259,6 +260,7 @@ export const mailApi = {
     if (opts.subject?.trim()) qs.set('subject', opts.subject.trim());
     if (opts.unread) qs.set('unread', '1');
     if (opts.starred) qs.set('starred', '1');
+    if (opts.hasAttachment) qs.set('hasAttachment', '1');
     if (opts.threadId?.trim()) qs.set('threadId', opts.threadId.trim());
     return request<{ messages: ApiMessage[]; nextBefore: string | null }>(`/mail/messages?${qs.toString()}`);
   },
@@ -383,7 +385,13 @@ export const mailApi = {
    * Accounts' re-auth link for one slot (used when a switch returns 409).
    */
   reauthUrl: (accountsWebOrigin: string, authuser: number, username?: string) => {
-    const qs = new URLSearchParams({ login: '1', authuser: String(authuser), next: `/u/${authuser}/` });
+    // A relative `next` lands on the Accounts origin, not on Mail.
+    const origin = typeof window === 'undefined' ? '' : window.location.origin;
+    const qs = new URLSearchParams({
+      login: '1',
+      authuser: String(authuser),
+      next: `${origin}/u/${authuser}/`,
+    });
     if (username) qs.set('username', username);
     return `${accountsWebOrigin.replace(/\/+$/, '')}/signin?${qs.toString()}`;
   },

@@ -25,7 +25,7 @@ import {
   inboundMessage,
   makeEnv,
   ACCOUNTS_TOKEN,
-  RESEND_KEY,
+  BREVO_KEY,
   parsePatch,
   type Seen,
   type Stub,
@@ -47,7 +47,7 @@ test('health is public, reports D1 readiness, and calls no upstream', async () =
   assert.deepEqual(body.configured, {
     d1Binding: true,
     accountsInternalToken: true,
-    resendApiKey: true,
+    brevoApiKey: true,
     emailBinding: false,
   });
   assert.equal(h.seen.length, 0, 'health must not call upstreams');
@@ -61,7 +61,7 @@ test('health with no D1 binding says bound:false and never leaks values', async 
   assert.deepEqual(body.configured, {
     d1Binding: false,
     accountsInternalToken: false,
-    resendApiKey: false,
+    brevoApiKey: false,
     emailBinding: false,
   });
   assert.equal(body.send.provider, null, 'no provider configured is reported as null');
