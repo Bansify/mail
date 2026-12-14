@@ -2,7 +2,7 @@
 //
 // The Android client signs in through Accounts and calls this Worker with an
 // access token. A token is only usable here when Accounts issued it to
-// `gothwad-mail` AND it carries the `mail` scope — otherwise a token minted for
+// `gothwad-mail` AND it carries the `mail` scope - otherwise a token minted for
 // another Bansify app (Store, Tube) would open somebody's mailbox.
 //
 // The fixture body mirrors the live `/api/oauth/userinfo` response in

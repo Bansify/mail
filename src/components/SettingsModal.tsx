@@ -102,7 +102,7 @@ export const SettingsModal: React.FC = () => {
   return (
     <div className="relative h-full w-full overflow-y-auto overscroll-contain no-scrollbar bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface select-none">
       <div className="relative z-10 max-w-3xl w-full mx-auto px-3.5 sm:px-6 pt-3 pb-12 space-y-4">
-        {/* Expressive Bansify Settings Top Bar — scrolls naturally with the page */}
+        {/* Expressive Bansify Settings Top Bar - scrolls naturally with the page */}
         <header className="flex items-center gap-2.5">
           <button
             type="button"

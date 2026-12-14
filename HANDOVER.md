@@ -1,8 +1,8 @@
-# HANDOVER.md — where this repository stands
+# HANDOVER.md - where this repository stands
 
 Last updated: 2026-12-07. Read this first, then `AGENTS.md` and `docs/BANSIFY_ECOSYSTEM.md` before cross-repository work.
 
-## Current snapshot — 2026-12-07
+## Current snapshot - 2026-12-07
 
 - This checkout is `Bansify/mail` at `15a0800ac789195ca0b15dcb5fcb050d0c07565`; it is the Mail repository, not the separate Accounts, Drive, Browser or Mail Android repositories.
 - The latest recorded task is the expressive Bansify UI redesign across the shell, list, reader, compose and Settings (`TASK.md`). Its intent is visual-only: preserve Worker, D1, account isolation, email-reader sandbox and browser embed contracts.
@@ -10,15 +10,15 @@ Last updated: 2026-12-07. Read this first, then `AGENTS.md` and `docs/BANSIFY_EC
 - On 2026-12-07, `npm run check:sizes`, `npm run lint`, `npm run build`, and the full `npm test` suite passed. UI tests were run with `npm run preview:api` active. This verifies the local checkout only, not production deployment.
 - Production deployment, Accounts live SSO, inbound Email Routing, and current Cloudflare Pages/Worker configuration were not inspected in this session. Do not infer them from GitHub source or local tests.
 
-## 2026-10-23 — phone chrome, Archive, and the switching contract
+## 2026-10-23 - phone chrome, Archive, and the switching contract
 
 **Phones have no bottom tab bar.** `MobileBottomNav.tsx` (5 folder tabs) was deleted outright, along
-with its import/render in `App.tsx` — folders on a phone live in the drawer behind the hamburger.
+with its import/render in `App.tsx` - folders on a phone live in the drawer behind the hamburger.
 `tests/ui-mobile.test.tsx` fails if any bottom `nav` comes back.
 
 **The phone header is `[hamburger] [search] [avatar]`.** In `MailShell`, the `md:hidden` header row
 holds, in order: the 3-line menu button, the search pill, and `AccountAvatarButton variant="desktop"
-compact` — the exact component the desktop dock renders. The `hidden md:flex` row is the previous
+compact` - the exact component the desktop dock renders. The `hidden md:flex` row is the previous
 markup, unchanged (search pill with its compact avatar at the right edge, plus the social card), so
 desktop output is identical.
 
@@ -27,13 +27,13 @@ desktop output is identical.
 `moveToArchive` in `PATCH_FIELDS` (validated as `true`-only) and maps it to `folder='archive'`.
 `folder: 'archive'` is accepted too, and naming two targets at once is a 400. Archiving also drops
 the cached Archive list (`src/context/useMailbox.ts`), so opening Archive right after shows the
-message. Do **not** "fix" a future archive bug by changing the client to `{folder}` only — the
+message. Do **not** "fix" a future archive bug by changing the client to `{folder}` only - the
 shipped app and native clients send `moveToArchive`, so the Worker must keep accepting it.
 
 **Account switching was re-proved against the real Accounts widget**, not only the local stub: a
 throwaway probe imported `Bansify/accounts`' `web/widget/account-menu.js` into jsdom, clicked the bob
 row (then alice again) and the mailbox + URL moved `/u/0/` → `/u/1/` → `/u/0/` with the overlay gone.
-The real widget never calls `/auth/switch` itself when `opts.onSwitchAccount` exists — it closes the
+The real widget never calls `/auth/switch` itself when `opts.onSwitchAccount` exists - it closes the
 sheet and delegates. So a switching bug is always on Mail's handler/opt wiring; the Worker endpoint
 (`POST /api/mail/accounts/switch`, requires an `Origin` header like every write) answers 200.
 
@@ -47,9 +47,9 @@ so the avatar was a plain link to Accounts and switching did nothing (`Shift+A` 
 mounted in `MailShell` again and every avatar (sidebar row, right dock, phone search bar) opens it
 with its own element as the anchor. `Header.tsx` is gone; its panel became `NavPanel.tsx` and the
 shared tile bits `RailBits.tsx`, so no file is near the 500-line limit. If you add a new avatar,
-call `openAccountSheet(event.currentTarget)` — never link straight to Accounts.
+call `openAccountSheet(event.currentTarget)` - never link straight to Accounts.
 
-## Previous: wire compatibility — accept both names, prefer the live one
+## Previous: wire compatibility - accept both names, prefer the live one
 
 `worker/src/session.ts` now forwards rotated cookies matching `^(?:gothwad|bansify)_[a-z0-9_]+=`
 (and nothing else), accepts either `X-Gothwad-Authuser` / `X-Bansify-Authuser` on incoming
@@ -69,7 +69,7 @@ Display text, `<title>`, the manifest, the OAuth bridge page and the docs now sa
 the domain config points at `bansify.com` (`api.` / `accounts.` / `mail.`). The identifiers that
 Accounts actually issues were deliberately **not** renamed: OAuth `client_id` `gothwad-mail`,
 `X-Gothwad-Authuser`, the `^gothwad_[a-z_]+=` cookie filter, `com.gothwad.mail` and its
-`:/oauth/callback` scheme. Renaming them in Mail alone breaks auth — which is what the merged
+`:/oauth/callback` scheme. Renaming them in Mail alone breaks auth - which is what the merged
 `rename-app-to-bansify` PR (#17, `9e92a89`) did, and what this branch restores.
 The account-widget global is read under both names
 (`BansifyAccountMenu` first, `GothwadAccountMenu` fallback), and no browser code hardcodes an
@@ -100,19 +100,19 @@ Resend stays the default because it is free; Cloudflare Email Sending is impleme
 The app used to block on one big `/api/session` call that also did database work (schema
 bootstrap, send count, unread counts). It now waits for **identity only**:
 
-* `GET /api/session?meta=0` — one Accounts verification, **zero D1 work**. This is the only thing
+* `GET /api/session?meta=0` - one Accounts verification, **zero D1 work**. This is the only thing
   that gates the shell. Implemented in `worker/src/sessionPayload.ts` (`identityPayload`).
-* `GET /api/session/meta` — unread badges + send quota, loaded after the shell, never blocking.
+* `GET /api/session/meta` - unread badges + send quota, loaded after the shell, never blocking.
   Failures stay `null` (never `0`), and the sidebar offers a strip-local retry.
-* `GET /api/session` — unchanged combined response, kept for other consumers.
-* `src/services/sessionClient.ts` — one in-flight request per endpoint + `authuser` selector,
+* `GET /api/session` - unchanged combined response, kept for other consumers.
+* `src/services/sessionClient.ts` - one in-flight request per endpoint + `authuser` selector,
   aborted when the last consumer leaves, nothing cached after it settles.
 * `src/hooks/useSession.ts` (identity gate, attempt generations) +
   `src/hooks/useSessionMeta.ts` (deferred strip, `meta.authuser` check).
 
 Full reasoning, contract and local measurements: `docs/STARTUP.md`.
 
-## Local verification — 2026-12-07
+## Local verification - 2026-12-07
 
 The current checkout passed `npm run check:sizes` (118 files, none over 500 lines), `npm run lint`, `npm run build`, and `npm test`. The UI tests require the local API: start `npm run preview:api` (port 8787) before `npm test` / `npm run test:ui`.
 

@@ -1,4 +1,4 @@
-# TASK.md archive — sessions before 2026-10-20 (D1 migration and earlier)
+# TASK.md archive - sessions before 2026-10-20 (D1 migration and earlier)
 
 Kept out of `TASK.md` so the live log stays short enough to read. Newest first,
 same format as the main file. The oldest sessions live in `docs/TASK_ARCHIVE_OLD.md`.
@@ -6,13 +6,13 @@ same format as the main file. The oldest sessions live in `docs/TASK_ARCHIVE_OLD
 Entries are moved here when `TASK.md` reaches its 500-line budget.
 
 
-## 2026-10-20 — Account switcher built on the Mail side (Google flow), tested end to end
+## 2026-10-20 - Account switcher built on the Mail side (Google flow), tested end to end
 
 **Owner request:** build the Mail side in parallel with Google's flow: one profile section, every signed-in account, a ~1 second switch on tap. Added `worker/src/accounts.ts` (`/api/mail/accounts`, `/switch`, `/signout`, `/add`) and frontend switcher state in `MailContext` + `AccountSheet`.
 
-## 2026-10-20 — Multi-account switcher: plan + Accounts-side prompt (docs only, no code)
+## 2026-10-20 - Multi-account switcher: plan + Accounts-side prompt (docs only, no code)
 
-**Owner request:** a Google-style account section — every signed-in Bansify account in one
+**Owner request:** a Google-style account section - every signed-in Bansify account in one
 place, avatar plus unread count, a tap switching to that mailbox in about a second. Today Mail
 shows a single address even though `accounts.bansify.com` holds two sign-ins.
 
@@ -23,13 +23,13 @@ allowed. No data migration is needed either: every row is already scoped by `use
 
 **Deliverables (docs only this session):**
 
-- `docs/ACCOUNTS_AGENT_PROMPT.md` — self-contained prompt for the Accounts agent: per-account
+- `docs/ACCOUNTS_AGENT_PROMPT.md` - self-contained prompt for the Accounts agent: per-account
   session cookies (`gothwad_sess_a..f`), HMAC-signed `gothwad_accounts` list, `gothwad_active`,
   and four endpoints (`GET /api/auth/accounts`, `POST /api/auth/switch`,
   `POST /api/auth/accounts/:id/signout`, `GET /signin?choose=1&add=1`). Includes the cookie
   constraints Mail's proxy depends on, 8 required tests, and legacy single-account fallback so
   nothing breaks.
-- `docs/MULTI_ACCOUNT_PLAN.md` — Google-parity behaviour table, Mail-side work (proxy endpoints
+- `docs/MULTI_ACCOUNT_PLAN.md` - Google-parity behaviour table, Mail-side work (proxy endpoints
   in a new `worker/src/accounts.ts`, session plumbing + cache reset, switcher UI in
   `AccountSheet`, instant switch), security checklist, 12 acceptance tests, $0 cost, rollback.
 
@@ -47,7 +47,7 @@ allowed. No data migration is needed either: every row is already scoped by `use
 
 ---
 
-## 2026-10-20 — Fast, mobile-first UI + PWA polish (layout, caching, ETag)
+## 2026-10-20 - Fast, mobile-first UI + PWA polish (layout, caching, ETag)
 
 **Owner request:** make the webmail feel right on mobile and desktop, keep the UI simple, make
 it lightweight/fast with caching so Cloudflare does not redo work for already-seen mail, and
@@ -94,7 +94,7 @@ make PWA support solid.
 
 ---
 
-## 2026-10-20 — Clarify the Builds settings: keep Root directory `/`, set the Preview command
+## 2026-10-20 - Clarify the Builds settings: keep Root directory `/`, set the Preview command
 
 **Report:** while fixing the red PR check, the owner changed the **Production** Root directory
 from `/` to `worker`. The dashboard's Previews tab does have a **Preview command** field, so no
@@ -116,7 +116,7 @@ No application code changed in this entry.
 
 ---
 
-## 2026-10-20 — Fix red "Workers Builds: mail" check (missing `previews` block)
+## 2026-10-20 - Fix red "Workers Builds: mail" check (missing `previews` block)
 
 **Root cause:** Workers Builds runs `npx wrangler deploy` on `main`, but
 `npx wrangler preview` on non-production branches. Since Worker Previews shipped,
@@ -137,14 +137,14 @@ provides.
 
 Older sessions (D1 migration, the worker-name/URL fixes, the first real UI) are in
 [`docs/TASK_ARCHIVE.md`](docs/TASK_ARCHIVE.md).
-## 2026-10-20 — 100% Cloudflare D1 migration + smart retention & gzip (Supabase removed)
+## 2026-10-20 - 100% Cloudflare D1 migration + smart retention & gzip (Supabase removed)
 
 **Owner request:** remove every Supabase dependency from Mail and move it to 100% native
 Cloudflare Workers + D1 (`mail` database), with gzip-compressed bodies and a per-user retention
 choice (Latest 500 / Latest 1,500 / Store All) in Settings, while starred mail and drafts are
 never auto-deleted. Owner supplied the `mail` D1 id: `87854cea-7feb-46f3-ab99-2a2137f31105`.
 
-**Done — storage**
+**Done - storage**
 
 - `worker/wrangler.toml`: added `[[d1_databases]] binding = "DB"`, `database_name = "mail"`,
   real `database_id`; removed `SUPABASE_URL`; header rewritten for the two remaining secrets
@@ -162,7 +162,7 @@ never auto-deleted. Owner supplied the `mail` D1 id: `87854cea-7feb-46f3-ab99-2a
 - `worker/src/mail.ts`: every query rewritten as scoped SQL (list/get/patch/delete/drafts/
   count). `insertMessage()` is shared by inbound and send. `size_bytes` set on every write.
 
-**Done — retention (`worker/src/retention.ts`)**
+**Done - retention (`worker/src/retention.ts`)**
 
 - `mail_settings` (`retention_limit` 500|1500|0, `quota_bytes` 50 MB, `updated_at`) and stats.
 - Rule A: Trash older than 30 days is purged.
@@ -172,7 +172,7 @@ never auto-deleted. Owner supplied the `mail` D1 id: `87854cea-7feb-46f3-ab99-2a
   trash first, then the oldest unstarred mail, in bounded rounds.
 - Runs after inbound mail, after a send, and immediately on `PATCH /api/mail/settings`.
 
-**Done — API + UI**
+**Done - API + UI**
 
 - `GET /api/mail/settings` and `PATCH /api/mail/settings` (CSRF via `assertSafeWrite`).
 - `/api/health` now returns `engine: "cloudflare-d1-native"` and a live
@@ -184,14 +184,14 @@ never auto-deleted. Owner supplied the `mail` D1 id: `87854cea-7feb-46f3-ab99-2a
   progress bar (`Used X of 50 MB · N emails · K starred`), three radio options and the badge
   “⭐ Starred emails & Drafts are never auto-deleted. Trash empties after 30 days.”
 
-**Done — local testing/preview**
+**Done - local testing/preview**
 
 - `tools/local-d1.mjs`: real D1-shaped adapter over Node 22 `node:sqlite` (`DatabaseSync`),
   zero NPM packages. No database mock anywhere in the tests.
 - `tools/dev-server.mjs` + `npm run preview:api`: runs the real Worker on local SQLite, seeds a
   small mailbox for `pawan` (browser preview via `DEV_AUTH_USERNAME`) and `alice` (UI smoke
   test cookie), fakes Resend and the Accounts cookie endpoints. Vite proxies `/api` to it.
-- Tests: **91 passing** — `test:config` 9, `test:auth` 5, `test:worker` 57, `test:d1` 15,
+- Tests: **91 passing** - `test:config` 9, `test:auth` 5, `test:worker` 57, `test:d1` 15,
   `test:ui` 5 (new Settings card test included). Tests cover auto-bootstrap, gzip round-trip
   with Hindi/emojis/large HTML, 500-cap trimming, starred/draft immunity, 30-day trash purge,
   Store All quota trimming (trash first), settings endpoints, full CRUD, inbound token/451/550
@@ -205,15 +205,15 @@ never auto-deleted. Owner supplied the `mail` D1 id: `87854cea-7feb-46f3-ab99-2a
 
 **Verified in this sandbox**
 
-- `npm run lint` — pass. `npm test` — 91 pass. `npm run build` — pass
+- `npm run lint` - pass. `npm test` - 91 pass. `npm run build` - pass
   (`dist/assets/index-*.js` 306.61 kB / 89.21 kB gzip).
-- `npx wrangler deploy --config worker/wrangler.toml --dry-run` — bundles clean (154.13 KiB /
+- `npx wrangler deploy --config worker/wrangler.toml --dry-run` - bundles clean (154.13 KiB /
   38.27 KiB gzip) and lists `env.DB (mail)` plus the eight public vars, no Supabase var.
 - Live preview: `npm run preview:api` + `npm run dev`. `/api/health` → ready:true, tables:2.
   `PATCH /api/mail/settings` from a preview origin returned `cleanup: { trashPurged: 1 }`
   (the seeded 45-day-old Trash mail), proving retention + CSRF + SQLite in one call.
 
-**Human steps still needed (owner)** — full detail in `docs/SETUP.md`
+**Human steps still needed (owner)** - full detail in `docs/SETUP.md`
 
 1. Dashboard → Workers & Pages → `mail` → Settings → Variables and Secrets → Production:
    confirm only `ACCOUNTS_INTERNAL_TOKEN` and `RESEND_API_KEY` exist; delete any leftover
@@ -230,7 +230,7 @@ never auto-deleted. Owner supplied the `mail` D1 id: `87854cea-7feb-46f3-ab99-2a
 
 ---
 
-## 2026-10-11 — Worker name fix: repo config now says `mail` (matches the dashboard)
+## 2026-10-11 - Worker name fix: repo config now says `mail` (matches the dashboard)
 
 **Report from the owner:** the repo said the Worker was `gothwad-mail-api`, but the Cloudflare
 Worker is `mail`. Local CLI commands (`npm run worker:secrets:list`, `npm run worker:deploy`)
@@ -240,19 +240,19 @@ pointed at the wrong Worker, so the secrets looked "missing" even though they we
 dashboard/Git path (**Workers Builds**) go to the dashboard's Worker and override the config
 name with `WRANGLER_CI_OVERRIDE_NAME` (Wrangler v3+), so Git deploys hit `mail` and the mismatch
 stayed hidden. Local Wrangler commands read `name` from the file, so they hit a Worker called
-`gothwad-mail-api` that does not exist — or, worse, would have created one.
+`gothwad-mail-api` that does not exist - or, worse, would have created one.
 
 **Done**
-- `worker/wrangler.toml`: `name = "mail"`. Nothing else changed — `keep_vars = true`, all nine
+- `worker/wrangler.toml`: `name = "mail"`. Nothing else changed - `keep_vars = true`, all nine
   `[vars]` (including the real `SUPABASE_URL`) and the header are as they were; one comment was
   added above `name` explaining why it must match the dashboard and must not be renamed.
-- `docs/SETUP.md`: every Worker-name reference updated to `mail` — dashboard secrets path
+- `docs/SETUP.md`: every Worker-name reference updated to `mail` - dashboard secrets path
   (Workers & Pages → `mail` → Settings → Variables and Secrets → Production), dashboard
   variables path, route step (Domains & Routes), Email Routing catch-all picker, and the
   checklist line. Added a short "Worker name: `mail` (do not rename it)" section explaining the
   Workers Builds override and the local-CLI mismatch.
 - `README.md`: Deploy section now states the Worker is `mail` and the config must stay equal.
-- `AGENTS.md`: new "known things not to retry" entry — do not rename the Worker in
+- `AGENTS.md`: new "known things not to retry" entry - do not rename the Worker in
   `wrangler.toml`; fix the file, never the dashboard (the `mail` Worker holds the secrets, the
   route and the catch-all).
 - `/api/health`'s `service` field is a cosmetic label, **not** the Worker name, so it was left
@@ -261,19 +261,19 @@ stayed hidden. Local Wrangler commands read `name` from the file, so they hit a 
 - `tests/worker-config.test.ts` is unchanged: the guard never pinned the Worker name.
 
 **Verified in this sandbox**
-- `npm run lint` — pass. `npm run test:config` — 8 pass. `npm run test:worker` — 56 pass.
-  `npm run test:auth` — 5 pass.
-- `npx wrangler deploy --dry-run --config worker/wrangler.toml` — bundles clean
+- `npm run lint` - pass. `npm run test:config` - 8 pass. `npm run test:worker` - 56 pass.
+  `npm run test:auth` - 5 pass.
+- `npx wrangler deploy --dry-run --config worker/wrangler.toml` - bundles clean
   (143.08 KiB / 35.75 KiB gzip) and lists all nine vars, including the real `SUPABASE_URL`.
 - Parsed the file back: `name = mail`, `keep_vars = true`, nine vars present.
 
 **Human steps still needed (owner)**
-1. `npm run worker:secrets:list` — after this fix it targets `mail`. It must list
+1. `npm run worker:secrets:list` - after this fix it targets `mail`. It must list
    `ACCOUNTS_INTERNAL_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY`. For any that
    are missing, open Workers & Pages → `mail` → Settings → Variables and Secrets → **Production**
    and add it as a **Secret**. Never put values in chat or in a file.
 2. Redeploy (`npm run worker:deploy`), then run
-   `curl -s https://mail.gothwadtech.com/api/health` — all four `configured` flags must be
+   `curl -s https://mail.gothwadtech.com/api/health` - all four `configured` flags must be
    `true`.
 3. Check the dashboard for a leftover unused Worker `gothwad-mail-api` from an older deploy. If
    one exists, the owner reviews and deletes it by hand: nothing is ever deleted in Cloudflare
@@ -281,7 +281,7 @@ stayed hidden. Local Wrangler commands read `name` from the file, so they hit a 
 
 ---
 
-## 2026-10-11 — Worker config stops losing values: keep_vars, real SUPABASE_URL, guard test
+## 2026-10-11 - Worker config stops losing values: keep_vars, real SUPABASE_URL, guard test
 
 **Report from the owner:** Supabase-related values and secrets seem to be gone at the next
 build, and the TOML was supposed to be updated when they were added, but never was.
@@ -314,15 +314,15 @@ service key was set.
   `docs/MAIL.md` (health row), `AGENTS.md` (rules + known traps), `PLAN.md`.
 
 **Verified in this sandbox**
-- `npm run lint` — pass. `npm run test:config` — 8 pass. `npm run test:auth` — 5 pass.
-  `npm run test:worker` — **56 pass** (was 55; new `configured` booleans test, plus a check
+- `npm run lint` - pass. `npm run test:config` - 8 pass. `npm run test:auth` - 5 pass.
+  `npm run test:worker` - **56 pass** (was 55; new `configured` booleans test, plus a check
   that health never echoes a URL).
-- `npx wrangler deploy --dry-run --config worker/wrangler.toml` — bundles clean and lists all
+- `npx wrangler deploy --dry-run --config worker/wrangler.toml` - bundles clean and lists all
   nine vars, including the real `SUPABASE_URL`.
 - Real `wrangler dev` (workerd, port 8787): `GET /api/health` returned
   `configured: {all four true}` with a temporary `worker/.dev.vars`; the file was deleted
   afterwards.
-- `npm run test:ui` — not run (needs the seeded mailbox and a real Accounts session, as before).
+- `npm run test:ui` - not run (needs the seeded mailbox and a real Accounts session, as before).
 
 **Human steps still needed**
 1. Dashboard → Workers & Pages → `gothwad-mail-api` → Settings → Variables and Secrets →

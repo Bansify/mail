@@ -147,7 +147,7 @@ globalThis.fetch = async (input, init) => {
     return Response.json({ authenticated: false }, { status: 401 });
   }
   if (url.startsWith(`${env.AUTH_HUB_URL}/api/auth/accounts/`)) {
-    // POST /api/auth/accounts/:id/signout — drop that slot for this process,
+    // POST /api/auth/accounts/:id/signout - drop that slot for this process,
     // and promote the current account only if it was the one that left.
     const headers = new Headers(init?.headers);
     const cookie = headers.get('cookie') || '';

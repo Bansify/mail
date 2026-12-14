@@ -1,7 +1,7 @@
 // Sending is provider-neutral: Resend or Cloudflare Email Sending.
 //
-// The route must behave exactly the same either way — same 429s, same 502s,
-// same Sent copy, same "not configured" 503 — so these tests drive the real
+// The route must behave exactly the same either way - same 429s, same 502s,
+// same Sent copy, same "not configured" 503 - so these tests drive the real
 // handler with a fake `send_email` binding and compare it to the Resend path.
 //
 // Run: npm run test:worker
