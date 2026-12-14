@@ -12,6 +12,7 @@ import {
   errorResponse,
   HttpError,
   json,
+  assertSafeDelete,
   assertSafeWrite,
   checkRateLimit,
   readJson,
@@ -166,7 +167,7 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
     await updateRetentionLimit(db, session.username, body.retentionLimit);
     // Lowering the limit must take effect immediately, not at the next inbound
     // mail. Starred messages and drafts are never touched (see retention.ts).
-    const cleanup = await enforceRetention(db, session.username);
+    const cleanup = await enforceRetention(env, db, session.username);
 
     return json({ ...(await settingsPayload(env, session.username)), cleanup });
   }
@@ -228,13 +229,13 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
     assertSafeWrite(request, config);
     checkRateLimit(`batch:${session.username}`, 60, 60_000);
     const input = parseBatch(await readJson(request));
-    return json(await batchMessages(await Db.from(env), session.username, input));
+    return json(await batchMessages(env, await Db.from(env), session.username, input));
   }
 
   if (path === '/api/mail/trash' && method === 'DELETE') {
     const session = await requireSession(request, config);
     assertSafeWrite(request, config);
-    return json(await emptyTrash(await Db.from(env), session.username));
+    return json(await emptyTrash(env, await Db.from(env), session.username));
   }
 
   if (path === '/api/mail/send' && method === 'POST') {
@@ -344,8 +345,9 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
     }
 
     if (kind === 'drafts' && method === 'DELETE') {
-      assertSafeWrite(request, config);
-      await mail.deleteDraft(await Db.from(env), session.username, id);
+      // No body on a delete, so only the origin check applies.
+      assertSafeDelete(request, config);
+      await mail.deleteDraft(env, await Db.from(env), session.username, id);
       return json({ ok: true });
     }
   }

@@ -305,7 +305,7 @@ export async function handleInbound(message: ForwardableEmailMessage, config: Co
 
     const settings = await getSettings(db, username);
     if (!deliverAsSpam && (await usedBytes(db, username)) > settings.quotaBytes * 1.25) {
-      await enforceRetention(db, username);
+      await enforceRetention(env, db, username);
     }
 
     await insertMessage(db, {
@@ -332,7 +332,7 @@ export async function handleInbound(message: ForwardableEmailMessage, config: Co
     });
 
     try {
-      await enforceRetention(db, username);
+      await enforceRetention(env, db, username);
     } catch {
       console.error('inbound_retention_failed');
     }

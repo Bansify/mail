@@ -130,14 +130,14 @@ export async function handleSend(request: Request, env: Env, config: Config, ses
 
   if (draftId) {
     try {
-      await mail.deleteDraft(db, session.username, draftId);
+      await mail.deleteDraft(env, db, session.username, draftId);
     } catch {
       console.error('draft_cleanup_failed');
     }
   }
 
   try {
-    await enforceRetention(db, session.username);
+    await enforceRetention(env, db, session.username);
   } catch {
     console.error('send_retention_failed');
   }

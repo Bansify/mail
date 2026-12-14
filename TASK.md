@@ -2,6 +2,31 @@
 
 Updated every session. Newest first.
 
+## 2026-12-13 — Outbound compose attachments and B2 cleanup (PR 2 and PR 3 of 3)
+
+**Owner request:** finish the attachment work end to end — send files from the compose window, and never leave orphaned objects in the bucket.
+
+**What changed**
+
+- **`worker/src/compose-attachments.ts` (new):** `POST /api/mail/attachments` stages one file under `mail/staging/<username>/` and writes a `mail_attachment_uploads` row; `DELETE /api/mail/attachments/:id` removes both. Caps: 10 MB per file, 18 MB per draft, 10 files. Also holds `loadOwnedUploads`, `readUploads`, `promoteUploads` and `toBase64`.
+- **`worker/src/send-route.ts` (new):** `handleSend` moved out of `index.ts` unchanged (same validation order, reservation and errors) to keep the router under the 500-line rule. `attachmentIds` are ownership-checked before dispatch, base64'd into the provider payload, then promoted to `mail/attachments/<username>/<messageId>/` with the staging object and row removed.
+- **`worker/src/send/`:** `OutboundMail.attachments`; Resend gets `{ filename, content, content_type }`, the Cloudflare binding gets `{ content, filename, type, disposition }`.
+- **`worker/src/http.ts`:** `assertSafeUpload` (multipart or raw bytes) and `assertSafeDelete` (bodyless) keep the origin check without demanding JSON. `assertSafeWrite` is unchanged.
+- **`worker/src/attachment-cleanup.ts` (new):** deletes stored objects for messages leaving D1 — batch permanent delete, empty Trash, and all three retention paths (30-day purge, count cap, quota trim). Keys are read before the rows are deleted.
+- **`worker/src/db.ts`, `sql/01_mail_schema.sql`:** `mail_attachment_uploads` table plus an index.
+- **Compose UI (`ComposeModal.tsx`, `mailApi.ts`, `types/email.ts`):** paperclip picker, chips with name/size/remove, uploading state, ids sent with the mail, multipart support in `request()`.
+- **`docs/ATTACHMENTS_B2.md` (new):** layout, caps, D1 shape, routes, cleanup, configuration, bucket settings, tests. It replaces `docs/ATTACHMENTS_R2.md`.
+
+**Verification (2026-12-13, sandbox with Node 20)**
+
+- `npm run check:sizes` pass (139 files; `index.ts` split twice, 549 then 531 lines).
+- `npm run lint` pass (root and worker `tsc`).
+- `npm run test:config` pass (10), `npm run test:language` pass (3).
+- Worker suite: **165 tests pass**, including 5 in `compose-attachments.test.ts` and 3 in `attachment-cleanup.test.ts`, run with a temporary `sql.js` shim (Node 20 lacks `node:sqlite`; the shim is not committed).
+- **Not run here:** `npm run build` (Vite dies with a WebAssembly out-of-memory error in the 1.6 GB sandbox), `npm run test:d1`, `npm run test:ui`.
+
+**Drafts and abandoned files (same session):** a draft now stores its staged attachment ids, so reopening it shows the chips again; discarding or sending the draft deletes the staged objects. Retention also purges staged uploads older than 24 hours, so an abandoned compose window cannot pin bytes in the bucket. `deleteDraft` takes `env` as its first argument, and the draft DELETE route uses the bodyless origin guard (`assertSafeDelete`) because that request carries no body.
+
 ## 2026-12-13 — Backblaze B2 attachments: inbound storage and authenticated download (PR 1 of 3)
 
 **Owner request:** replace the "no storage" placeholder with real Backblaze B2 attachments (the shared `bansify` bucket), keeping D1 free of bytes and keeping every download behind Cloudflare.

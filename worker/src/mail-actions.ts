@@ -12,6 +12,8 @@
 // ids that were not theirs; the response only carries a count.
 // =============================================================================
 
+import type { Env } from './config';
+import { deleteObjectsForMessages } from './attachment-cleanup';
 import type { Db, DbParam } from './db';
 import { HttpError } from './http';
 import { parseId } from './mail-types';
@@ -111,10 +113,12 @@ export interface BatchResult {
   updated: number;
 }
 
-export async function batchMessages(db: Db, username: string, input: BatchInput): Promise<BatchResult> {
+export async function batchMessages(env: Env, db: Db, username: string, input: BatchInput): Promise<BatchResult> {
   const placeholders = input.ids.map(() => '?').join(', ');
 
   if (input.deleteFromTrash) {
+    // Permanent delete: the stored files go first, then the rows.
+    await deleteObjectsForMessages(env, db, username, input.ids);
     let deleted = 0;
     for (let start = 0; start < input.ids.length; start += 99) {
       const chunk = input.ids.slice(start, start + 99);
@@ -161,7 +165,12 @@ export async function batchMessages(db: Db, username: string, input: BatchInput)
 }
 
 /** Empties this user's Trash without deleting Spam. Other mailboxes are untouched. */
-export async function emptyTrash(db: Db, username: string): Promise<{ ok: true; deleted: number }> {
+export async function emptyTrash(env: Env, db: Db, username: string): Promise<{ ok: true; deleted: number }> {
+  const doomed = await db.all<{ id: string }>(
+    "SELECT id FROM mail_messages WHERE to_username = ? AND folder = 'trash' AND NOT EXISTS (SELECT 1 FROM mail_meta mm WHERE mm.message_id = mail_messages.id AND mm.is_spam = 1)",
+    username
+  );
+  await deleteObjectsForMessages(env, db, username, doomed.map((row) => row.id));
   const deleted = await db.runCount(
     "DELETE FROM mail_messages WHERE to_username = ? AND folder = 'trash' AND NOT EXISTS (SELECT 1 FROM mail_meta mm WHERE mm.message_id = mail_messages.id AND mm.is_spam = 1)",
     username

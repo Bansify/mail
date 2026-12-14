@@ -86,7 +86,7 @@ test('trash retention uses trashed_at rather than original received_at and spare
   // Received and trashed 45 days ago -> must be purged.
   const staleTrashId = await seedMessage({ daysAgo: 45, folder: 'trash', subject: 'Expired Trash' });
   const db = await Db.from(h.env);
-  await enforceRetention(db, 'alice');
+  await enforceRetention(h.env, db, 'alice');
 
   const trashRes = await worker.fetch(authed('/api/mail/messages?folder=trash'), h.env);
   const trashIds = (await trashRes.json()).messages.map((m: { id: string }) => m.id);

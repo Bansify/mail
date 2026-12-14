@@ -7,6 +7,7 @@
 
 import { type Db, type DbParam, compressBodies, storedSize } from './db';
 import { HttpError } from './http';
+import type { Env } from './config';
 import {
   type StoredFolder,
   type AttachmentMeta,
@@ -34,6 +35,7 @@ import {
   type AuthStatus,
 } from './mail-meta';
 import { getSettings, usedBytes } from './retention';
+import { deleteStagedByIds, draftAttachmentMeta } from './compose-attachments';
 
 export interface PatchInput {
   isRead?: boolean;
@@ -177,6 +179,8 @@ export interface DraftInput {
   inReplyTo?: string | null;
   references?: string | null;
   threadId?: string | null;
+  /** Staged upload ids that belong to this draft. */
+  attachmentIds?: string[];
 }
 
 export function parseDraft(body: unknown): DraftInput {
@@ -200,6 +204,9 @@ export function parseDraft(body: unknown): DraftInput {
     inReplyTo: cleanMessageId(typeof b.inReplyTo === 'string' ? b.inReplyTo : null),
     references: cleanMessageId(typeof b.references === 'string' ? b.references : null),
     threadId: cleanMessageId(typeof b.threadId === 'string' ? b.threadId : null),
+    attachmentIds: Array.isArray(b.attachmentIds)
+      ? b.attachmentIds.filter((id): id is string => typeof id === 'string').slice(0, 10)
+      : [],
   };
 }
 
@@ -240,12 +247,16 @@ export async function saveDraft(
   });
 
   const nowIso = new Date().toISOString();
+  // A draft keeps its staged files: the bytes stay in B2 until the send.
+  const draftAttachments = await draftAttachmentMeta(db, username, draft.attachmentIds ?? []);
+  const attachmentsJson = JSON.stringify(draftAttachments);
 
   if (draft.id) {
     const changes = await db.runCount(
       `UPDATE mail_messages
           SET to_email = ?, cc_emails = ?, bcc_emails = ?, subject = ?, snippet = ?,
-              body_text = NULL, body_html = NULL, body_gzip = ?, size_bytes = ?, received_at = ?
+              body_text = NULL, body_html = NULL, body_gzip = ?, size_bytes = ?, received_at = ?,
+              attachments = ?
         WHERE id = ? AND to_username = ? AND folder = 'drafts'`,
       toEmail,
       JSON.stringify(draft.cc),
@@ -255,6 +266,7 @@ export async function saveDraft(
       payload.bodyGzip,
       payload.sizeBytes,
       nowIso,
+      attachmentsJson,
       draft.id,
       username
     );
@@ -280,7 +292,7 @@ export async function saveDraft(
        (id, to_username, folder, from_email, from_name, to_email, cc_emails, bcc_emails,
         subject, snippet, body_text, body_html, body_gzip, size_bytes, attachments,
         is_read, is_starred, provider_id, received_at)
-     VALUES (?, ?, 'drafts', ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, '[]', 1, 0, NULL, ?)`,
+     VALUES (?, ?, 'drafts', ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, 1, 0, NULL, ?)`,
     id,
     username,
     senderEmail,
@@ -292,6 +304,7 @@ export async function saveDraft(
     payload.snippet,
     payload.bodyGzip,
     payload.sizeBytes,
+    attachmentsJson,
     nowIso
   );
   const threadId = await resolveThreadId(db, username, {
@@ -308,9 +321,27 @@ export async function saveDraft(
   return toDetailDto(await selectJoinedRow(db, username, id));
 }
 
-export async function deleteDraft(db: Db, username: string, id: string): Promise<void> {
+export async function deleteDraft(env: Env, db: Db, username: string, id: string): Promise<void> {
+  // Read the staged ids first: after the row is gone they cannot be found.
+  const row = await db.first<{ attachments: string }>(
+    "SELECT attachments FROM mail_messages WHERE id = ? AND to_username = ? AND folder = 'drafts'",
+    id,
+    username,
+  );
+  let draftAttachments: Array<{ id?: string; key?: string }> = [];
+  try {
+    const parsed = JSON.parse(row?.attachments ?? '[]');
+    if (Array.isArray(parsed)) draftAttachments = parsed;
+  } catch {
+    draftAttachments = [];
+  }
+  const stagedIds = draftAttachments
+    .filter((item) => Boolean(item?.id) && !item?.key)
+    .map((item) => String(item.id));
+
   const deleted = await db.runCount("DELETE FROM mail_messages WHERE id = ? AND to_username = ? AND folder = 'drafts'", id, username);
   if (deleted > 0) await deleteMetaForIds(db, username, [id]);
+  if (stagedIds.length > 0) await deleteStagedByIds(env, db, username, stagedIds);
 }
 
 export interface NewMessageInput {

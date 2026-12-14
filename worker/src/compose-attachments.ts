@@ -258,3 +258,67 @@ export async function handleComposeAttachments(
 
   throw new HttpError(405, 'method_not_allowed', 'Use POST to upload or DELETE to remove an attachment.');
 }
+
+/**
+ * Drafts keep their staged files, so a draft left alone would pin bytes in the
+ * bucket forever. Drop staging rows older than `hours` on the next retention run.
+ */
+export async function purgeStaleStaging(env: Env, db: Db, username: string, hours = 24): Promise<number> {
+  const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+  const rows = await db.all<StagedUpload>(
+    'SELECT id, name, type, size, object_key FROM mail_attachment_uploads WHERE username = ? AND created_at < ?',
+    username,
+    cutoff,
+  );
+  if (rows.length === 0) return 0;
+
+  if (b2Configured(env)) {
+    for (const row of rows) {
+      await b2DeleteObject(env, row.object_key).catch(() => console.error('staging_purge_failed'));
+    }
+  }
+  const placeholders = rows.map(() => '?').join(',');
+  await db.run(
+    `DELETE FROM mail_attachment_uploads WHERE username = ? AND id IN (${placeholders})`,
+    username,
+    ...rows.map((row) => row.id),
+  );
+  return rows.length;
+}
+
+/** Metadata for a draft's attachments: the bytes stay in staging until the send. */
+export async function draftAttachmentMeta(db: Db, username: string, ids: string[]): Promise<AttachmentMeta[]> {
+  if (ids.length === 0) return [];
+  const placeholders = ids.map(() => '?').join(',');
+  const rows = await db.all<StagedUpload>(
+    `SELECT id, name, type, size, object_key FROM mail_attachment_uploads
+      WHERE username = ? AND id IN (${placeholders})`,
+    username,
+    ...ids,
+  );
+  return rows.map((row) => ({ id: row.id, name: row.name, type: row.type, size: row.size }));
+}
+
+/** Drop the staged bytes behind a draft that is being discarded or sent. */
+export async function deleteStagedByIds(env: Env, db: Db, username: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const placeholders = ids.map(() => '?').join(',');
+  const rows = await db.all<StagedUpload>(
+    `SELECT id, name, type, size, object_key FROM mail_attachment_uploads
+      WHERE username = ? AND id IN (${placeholders})`,
+    username,
+    ...ids,
+  );
+  if (b2Configured(env)) {
+    for (const row of rows) {
+      await b2DeleteObject(env, row.object_key).catch(() => console.error('staging_delete_failed'));
+    }
+  }
+  if (rows.length > 0) {
+    await db.run(
+      `DELETE FROM mail_attachment_uploads WHERE username = ? AND id IN (${placeholders})`,
+      username,
+      ...ids,
+    );
+  }
+}
