@@ -4,7 +4,7 @@
 // Mail no longer draws its own switcher. Tapping the avatar (sidebar, right dock,
 // or the phone search bar) loads `window.GothwadAccountMenu` (Accounts'
 // one-and-only Google-style sheet) and hands it Mail's live data and handlers. The tests below install Mail's local
-// stand-in for that module — same `open(state, opts)` contract, same callbacks —
+// stand-in for that module - same `open(state, opts)` contract, same callbacks -
 // so the whole path runs for real: header -> loader -> widget -> Mail handlers.
 //
 // Covered: the data Mail passes, switching in place with no stale row, anchor

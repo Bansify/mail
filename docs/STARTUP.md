@@ -10,7 +10,7 @@ account…") until a single `/api/session` request had done all of this in order
 5. the JSON body, which then unlocked the whole app.
 
 Steps 3 and 4 only feed a badge and a one-line label. If D1 was cold, slow or failing, the
-mailbox — which needs a verified identity and nothing else — was still not allowed to render.
+mailbox - which needs a verified identity and nothing else - was still not allowed to render.
 
 ## The split
 
@@ -56,10 +56,10 @@ not have.
 
 | Observation | Result |
 | --- | --- |
-| `GET /api/session?meta=0` vs `GET /api/session` (5 runs each) | identity ≈ 0.9–1.1 ms, full ≈ 1.2–2.5 ms |
-| Shell paint while `/api/session/meta` is held for 2 s | shell at **138 ms**, quota strip at **2152 ms** — the old app would have shown the gate for the whole 2 s |
+| `GET /api/session?meta=0` vs `GET /api/session` (5 runs each) | identity ≈ 0.9-1.1 ms, full ≈ 1.2-2.5 ms |
+| Shell paint while `/api/session/meta` is held for 2 s | shell at **138 ms**, quota strip at **2152 ms** - the old app would have shown the gate for the whole 2 s |
 | Requests during startup on one account | 1 identity + 1 meta + 1 mailbox page (identity is shared, not repeated) |
-| Accounts verifications per Worker request | 1 (the identity route) — never two in the same request |
+| Accounts verifications per Worker request | 1 (the identity route) - never two in the same request |
 
 The honest claim is therefore: **the shell no longer waits for unread counts or the send quota
 at all.** How much faster that feels in production depends on D1 latency at that moment, which
@@ -67,12 +67,12 @@ Mail does not measure from the browser.
 
 ## Regression tests
 
-* `worker/test/session-meta.test.ts` — identity does zero D1 work; the meta route's badges and
+* `worker/test/session-meta.test.ts` - identity does zero D1 work; the meta route's badges and
   quota; broken D1 becomes `null`, not zeros; anonymous 401 + `signinUrl`; offline, 429, 500,
   HTML, redirect and malformed answers become retryable 503s with no sign-in redirect; rotated
   cookies stay separate; selector isolation.
-* `tests/session-startup.test.ts` — request sharing, selector isolation, abort on last release,
+* `tests/session-startup.test.ts` - request sharing, selector isolation, abort on last release,
   no caching after settle, per-account headers.
-* `tests/ui-startup.test.tsx` — shell paints while metadata is pending; a failed metadata call
+* `tests/ui-startup.test.tsx` - shell paints while metadata is pending; a failed metadata call
   leaves the mailbox usable and offers a strip-local retry; a late answer for the previous
   account never repaints the new account's strip.

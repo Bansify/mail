@@ -180,7 +180,7 @@ export function accountDialog(): HTMLElement | null {
 // In a browser, Mail dynamically imports `${accountsWebOrigin}/widget/account-menu.js`.
 // jsdom cannot import an http URL, so the tests load Mail's local stand-in
 // (tools/account-menu-widget.stub.js, served by the dev server at exactly that
-// path) and install it as `window.GothwadAccountMenu` — which is what the loader
+// path) and install it as `window.GothwadAccountMenu` - which is what the loader
 // checks first. Mail's own code path (loader -> open(state, opts) -> callbacks)
 // is therefore exercised for real, not mocked.
 // ---------------------------------------------------------------------------
