@@ -73,7 +73,8 @@ test('send uses username@APP_DOMAIN, saves a gzipped Sent copy and removes the d
 
   const brevo = h.seen.find((s) => s.url.host === 'api.brevo.com');
   const payload = JSON.parse(brevo?.body || '{}');
-  assert.deepEqual(payload.sender, { email: 'alice@bansify.com' });
+  // A named sender scores better than a bare address.
+  assert.deepEqual(payload.sender, { email: 'alice@bansify.com', name: 'Alice Sharma' });
   assert.deepEqual(payload.to, [{ email: 'bob@example.com' }]);
   assert.deepEqual(payload.cc, [{ email: 'carol@example.com' }]);
   assert.equal(payload.subject.includes('\n'), false, 'no header injection via subject');
@@ -82,6 +83,11 @@ test('send uses username@APP_DOMAIN, saves a gzipped Sent copy and removes the d
   assert.equal(brevo?.url.href.includes(BREVO_KEY), false, 'the key never goes in a URL');
 
   assert.equal(await countRows("folder = 'sent' AND is_read = 1"), 1, 'a Sent copy exists');
+  assert.equal(
+    await countRows("folder = 'sent' AND from_email = 'alice@bansify.com'"),
+    1,
+    'the stored row keeps the bare address, not the display form',
+  );
   assert.equal(await countRows('id = ?', draftId), 0, 'the draft is cleaned up');
 
   const detail = await (await worker.fetch(authed(`/api/mail/messages/${body.id}`), h.env)).json();

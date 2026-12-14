@@ -68,7 +68,11 @@ export async function handleSend(request: Request, env: Env, config: Config, ses
     });
   }
   const reservedCount = reservation.count;
-  const from = deriveEmail(session.username, config.appDomain);
+  const fromAddress = deriveEmail(session.username, config.appDomain);
+  // A bare address scores worse than a named sender, so send "Name <addr>" when
+  // Accounts gave us a name. The stored Sent row keeps the address alone.
+  const displayName = String(session.name ?? '').replace(/[<>"\r\n]/g, '').trim().slice(0, 80);
+  const from = displayName ? `${displayName} <${fromAddress}>` : fromAddress;
   const html = rawHtml || mail.textToHtml(text);
 
   let providerId = '';
@@ -108,7 +112,7 @@ export async function handleSend(request: Request, env: Env, config: Config, ses
       attachments: storedAttachments,
       username: session.username,
       folder: 'sent',
-      fromEmail: from,
+      fromEmail: fromAddress,
       fromName: session.name,
       to,
       cc,
