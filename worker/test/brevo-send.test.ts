@@ -88,15 +88,15 @@ test('429 becomes provider_rate_limited and 401 becomes send_failed', async () =
 
 test('the provider is chosen from config, and a missing key is not a silent fallback', () => {
   assert.equal(configuredSendProvider({ ...h.env, MAIL_SEND_PROVIDER: 'brevo', BREVO_API_KEY: 'xkeysib-1' }), 'brevo');
-  assert.equal(configuredSendProvider({ ...h.env, MAIL_SEND_PROVIDER: 'brevo' }), null);
-  // Auto-detection prefers Resend, then Brevo.
-  assert.equal(configuredSendProvider({ ...h.env, RESEND_API_KEY: 're_1', BREVO_API_KEY: 'xkeysib-1' }), 'resend');
-  assert.equal(configuredSendProvider({ ...h.env, RESEND_API_KEY: undefined, BREVO_API_KEY: 'xkeysib-1' }), 'brevo');
+  assert.equal(configuredSendProvider({ ...h.env, MAIL_SEND_PROVIDER: 'brevo', BREVO_API_KEY: undefined }), null);
+  // Auto-detection: Brevo, then the Cloudflare binding. Resend is gone.
+  assert.equal(configuredSendProvider({ ...h.env, BREVO_API_KEY: 'xkeysib-1' }), 'brevo');
+  assert.equal(configuredSendProvider({ ...h.env, BREVO_API_KEY: undefined }), null);
 });
 
 test('POST /api/mail/send goes through Brevo when it is the configured provider', async () => {
   h.stub = stubBrevo();
-  h.env = { ...h.env, MAIL_SEND_PROVIDER: 'brevo', BREVO_API_KEY: 'xkeysib-test', RESEND_API_KEY: undefined };
+  h.env = { ...h.env, MAIL_SEND_PROVIDER: 'brevo', BREVO_API_KEY: 'xkeysib-test' };
 
   const worker = (await import('../src/index.ts')).default;
   const response = await worker.fetch(
@@ -115,5 +115,5 @@ test('POST /api/mail/send goes through Brevo when it is the configured provider'
 
   const brevoCall = h.seen.find((c) => c.url.host === BREVO_HOST);
   assert.ok(brevoCall, 'the mail did not reach Brevo');
-  assert.equal(h.seen.some((c) => c.url.host === 'api.resend.com'), false, 'Resend must not be called');
+  assert.equal(h.seen.filter((c) => c.url.host === BREVO_HOST).length, 1, 'exactly one Brevo call');
 });

@@ -32,7 +32,7 @@ function stubWithBucket() {
         ? new Response(object.bytes, { status: 200, headers: { 'content-type': object.type } })
         : new Response('missing', { status: 404 });
     }
-    if (s.url.host === 'api.resend.com') return Response.json({ id: 're_1' });
+    if (s.url.host === 'api.brevo.com') return Response.json({ messageId: 'brevo_1' });
     const accounts = accountsStub(s);
     if (accounts) return accounts;
     return new Response('unexpected', { status: 599 });

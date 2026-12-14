@@ -14,7 +14,7 @@
 #   RESEND_API_KEY              re_... (one deployable outbound provider)
 #
 # Outbound sending is provider-neutral (worker/src/send/, docs/SENDING.md):
-#   MAIL_SEND_PROVIDER = "resend" | "cloudflare"; unset = auto-detect.
+#   MAIL_SEND_PROVIDER = "brevo" | "cloudflare"; unset = auto-detect (Brevo first).
 # Cloudflare Email Sending is optional and needs the Workers Paid plan. To use
 # it, uncomment the binding below and set MAIL_SEND_PROVIDER = "cloudflare".
 # [[send_email]]
@@ -83,8 +83,7 @@ ALLOWED_ORIGINS = ""
 # Per-user, per-UTC-day send cap (Mail's own limit, independent of the provider).
 DAILY_SEND_LIMIT = "30"
 # Which outbound provider to use. Leave unset to auto-detect (Resend key first).
-# MAIL_SEND_PROVIDER = "resend"
-# MAIL_SEND_PROVIDER = "brevo"   # needs BREVO_API_KEY (xkeysib- API key, not xsmtpsib-)
+MAIL_SEND_PROVIDER = "brevo"   # Brevo only; needs BREVO_API_KEY (xkeysib-, not xsmtpsib-)
 # Inbound messages above this size are rejected at SMTP time (10 MB).
 MAX_INBOUND_BYTES = "10485760"
 

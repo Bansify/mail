@@ -136,7 +136,7 @@ async function route(request: Request, env: Env, config: Config): Promise<Respon
       environment: config.isProduction ? 'production' : 'development',
       database,
       configured: configStatus(env, config),
-      // Which outbound provider would send right now ("resend" | "cloudflare"),
+      // Which outbound provider would send right now ("brevo" | "cloudflare"),
       // or null when nothing is configured. A name, never a credential.
       send: { provider: configuredSendProvider(env) },
     });

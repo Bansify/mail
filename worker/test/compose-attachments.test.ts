@@ -1,7 +1,7 @@
 // =============================================================================
 // Compose attachments: staging upload, caps, ownership and the send handoff.
 //
-// B2 and Resend are stubbed through the shared harness, so the real SigV4 code
+// B2 and Brevo are stubbed through the shared harness, so the real SigV4 code
 // and the real send path run; only the network is replaced.
 // =============================================================================
 
@@ -30,7 +30,7 @@ function stubWithBucket() {
       if (!object) return new Response('missing', { status: 404 });
       return new Response(object.bytes, { status: 200, headers: { 'content-type': object.type } });
     }
-    if (s.url.host === 'api.resend.com') return Response.json({ id: 're_msg_1' });
+    if (s.url.host === 'api.brevo.com') return Response.json({ messageId: 'brevo_msg_1' });
     const accounts = accountsStub(s);
     if (accounts) return accounts;
     return new Response('unexpected', { status: 599 });
@@ -160,12 +160,12 @@ test('sending promotes the file, base64s it for the provider and clears staging'
   const sent = (await response.json()) as { id: string };
 
   // The provider payload carried the bytes as base64.
-  const resend = h.seen.find((call) => call.url.host === 'api.resend.com');
-  assert.ok(resend?.body, 'no Resend call was made');
-  const payload = JSON.parse(resend.body) as { attachments?: Array<{ filename: string; content: string }> };
-  assert.equal(payload.attachments?.length, 1);
-  assert.equal(payload.attachments?.[0].filename, 'invoice.txt');
-  assert.equal(payload.attachments?.[0].content, Buffer.from('amount 42').toString('base64'));
+  const brevo = h.seen.find((call) => call.url.host === 'api.brevo.com');
+  assert.ok(brevo?.body, 'no Brevo call was made');
+  const payload = JSON.parse(brevo.body) as { attachment?: Array<{ name: string; content: string }> };
+  assert.equal(payload.attachment?.length, 1);
+  assert.equal(payload.attachment?.[0].name, 'invoice.txt');
+  assert.equal(payload.attachment?.[0].content, Buffer.from('amount 42').toString('base64'));
 
   // The object moved to the sent message's prefix and staging is empty.
   assert.equal(b2.objects.has(staged.object_key), false, 'the staging object survived the send');
@@ -205,5 +205,5 @@ test('an unknown attachment id stops the send with 404', async () => {
   );
   assert.equal(response.status, 404);
   assert.equal(((await response.json()) as { error: string }).error, 'attachment_not_found');
-  assert.equal(h.seen.some((call) => call.url.host === 'api.resend.com'), false, 'nothing should be sent');
+  assert.equal(h.seen.some((call) => call.url.host === 'api.brevo.com'), false, 'nothing should be sent');
 });
