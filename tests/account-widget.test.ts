@@ -2,10 +2,10 @@
 // The account-menu contract, without a browser.
 //
 // Two things are tested here:
-//   1. `buildAccountMenu` — the exact `(state, opts)` Mail hands to the shared
+//   1. `buildAccountMenu` - the exact `(state, opts)` Mail hands to the shared
 //      Accounts widget, including the URLs that make Ctrl/Cmd-click and
 //      "Add another account" work.
-//   2. The loader — one import no matter how many taps, a clear error instead of
+//   2. The loader - one import no matter how many taps, a clear error instead of
 //      a throw, and no second request once the module is cached.
 //
 // The widget is remote code owned by Accounts, so Mail must rely only on the

@@ -38,8 +38,8 @@ app's own scheme. Details: [NATIVE_API.md](NATIVE_API.md).
 
 | Var | Used for | Value |
 | --- | --- | --- |
-| `AUTH_HUB_URL` | **Every server-side fetch** Mail makes to Accounts: `/api/auth/me`, `/api/oauth/userinfo`, `/api/internal/usernames/:username` (inbound). | `https://api.bansify.com` — Accounts' Custom Domain. |
-| `AUTH_SIGNIN_URL` | **Browser-facing links only**: `signinUrl` in a 401, and `accountUrl` in `/api/session`. | `https://accounts.bansify.com` — the host people sign in on. |
+| `AUTH_HUB_URL` | **Every server-side fetch** Mail makes to Accounts: `/api/auth/me`, `/api/oauth/userinfo`, `/api/internal/usernames/:username` (inbound). | `https://api.bansify.com` - Accounts' Custom Domain. |
+| `AUTH_SIGNIN_URL` | **Browser-facing links only**: `signinUrl` in a 401, and `accountUrl` in `/api/session`. | `https://accounts.bansify.com` - the host people sign in on. |
 
 Why two: Cloudflare does **not** invoke a same-zone Worker that is attached by a Route for a
 server-to-server call. When Mail called `https://accounts.bansify.com/api/auth/me`, the
@@ -55,7 +55,7 @@ public config (`wrangler.toml` `[vars]`), not secrets.
 1. The browser calls `GET /api/session?meta=0` (identity). The Worker forwards the browser's
    cookies to Accounts: `GET {AUTH_HUB_URL}/api/auth/me`. That call is the ONLY thing the app
    waits for: no database work, no optional fields. Unread badges and the send quota come from
-   a second, non-blocking request (`GET /api/session/meta`) — see `docs/STARTUP.md`.
+   a second, non-blocking request (`GET /api/session/meta`) - see `docs/STARTUP.md`.
 2. If Accounts says `authenticated: true`, the Worker takes `user.username`. The address is
    **derived**: `username@APP_DOMAIN`. Accounts does not store the email.
 3. If the user is not signed in, the Worker returns **401** with
@@ -71,7 +71,7 @@ public config (`wrangler.toml` `[vars]`), not secrets.
    `client_id` or `aud` must be `gothwad-mail` (or `bansify-mail` after an Accounts-side
    rename), and the granted scopes must include `mail`.
    A token minted for another Bansify app (Store, Tube) or a token without `mail` is refused
-   with **403 `insufficient_scope`** — not a 401, because the token is valid and the client must
+   with **403 `insufficient_scope`** - not a 401, because the token is valid and the client must
    not throw it away. The web app does not use bearer tokens at all.
 6. **A 401 from Mail may only ever mean "Accounts says this browser is signed out".** Any
    other answer Mail cannot read is a **503** with its own error code (table below), so a
@@ -110,7 +110,7 @@ without opening the Worker log:
 }
 ```
 
-Only the status and the content-type are included — never the upstream body, and never a
+Only the status and the content-type are included - never the upstream body, and never a
 cookie or token value.
 
 The web app only redirects to Accounts for a **401 with a `signinUrl`**. Every 503 shows the
@@ -124,20 +124,20 @@ could not verify the Accounts session. Mail stops after that return and shows a 
 instead of sending the browser through an endless chooser loop.
 
 Check the status and the `error` code of `https://mail.bansify.com/api/session` in the
-browser's Network panel (only the status code and the `error` field — never paste a body that
+browser's Network panel (only the status code and the `error` field - never paste a body that
 may contain tokens):
 
-- **401 `unauthenticated`** — Mail received no valid shared Accounts session cookie. Check
+- **401 `unauthenticated`** - Mail received no valid shared Accounts session cookie. Check
   only that the `gothwad_at` and `gothwad_rt` cookies exist and their **Domain** is
   `.APP_DOMAIN`, Path is `/`, and Secure is enabled. Never paste cookie values into chat.
-- **503 `accounts_user_invalid`** — the user IS signed in, but the Accounts profile row has no
+- **503 `accounts_user_invalid`** - the user IS signed in, but the Accounts profile row has no
   username Mail can use.
-- **503 `accounts_unexpected_response`** — `/api/*` on Mail's `AUTH_HUB_URL` is not reaching
+- **503 `accounts_unexpected_response`** - `/api/*` on Mail's `AUTH_HUB_URL` is not reaching
   the Accounts Worker, or Accounts is redirecting. Read `upstreamStatus` and
   `upstreamContentType`: `200 text/html` means the request hit the Pages SPA instead of the
   Worker (the classic same-zone Route problem), so `AUTH_HUB_URL` must be
   `https://api.bansify.com`.
-- **503 `auth_unavailable`** — the Accounts Worker is down or `AUTH_HUB_URL` is wrong.
+- **503 `auth_unavailable`** - the Accounts Worker is down or `AUTH_HUB_URL` is wrong.
 
 ## The mailbox model (Cloudflare D1)
 
@@ -147,7 +147,7 @@ empty D1 database works with **zero manual SQL**. `sql/01_mail_schema.sql` docum
 schema for humans; `sql/00_d1_console_bootstrap.sql` is the comment-free copy for the D1
 console.
 
-### `mail_settings` — one row per mailbox
+### `mail_settings` - one row per mailbox
 
 | Column | Meaning |
 | --- | --- |
@@ -156,7 +156,7 @@ console.
 | `quota_bytes` | Fair-use cap, default `52428800` (50 MB of **compressed** mail). |
 | `updated_at` | ISO timestamp of the last change. |
 
-### `mail_messages` — one row per message
+### `mail_messages` - one row per message
 
 Key columns:
 
@@ -164,10 +164,10 @@ Key columns:
   `to_email`.
 - `cc_emails`, `bcc_emails`, `attachments` are **JSON strings** (SQLite has no arrays).
   Attachments are metadata only: `[{name, type, size}]`; bytes are never stored.
-- `body_gzip` — **one gzip BLOB** holding JSON `{ "t": text, "h": html }`. HTML mail
-  compresses ~5–8x, so ~12 KB of HTML becomes ~2 KB in D1. `body_text` / `body_html` stay in
+- `body_gzip` - **one gzip BLOB** holding JSON `{ "t": text, "h": html }`. HTML mail
+  compresses ~5-8x, so ~12 KB of HTML becomes ~2 KB in D1. `body_text` / `body_html` stay in
   the schema as a fallback for rows written before compression.
-- `size_bytes` — the real stored footprint (compressed body + metadata), so per-user usage is
+- `size_bytes` - the real stored footprint (compressed body + metadata), so per-user usage is
   one cheap `SUM(size_bytes)`.
 - `folder` (`inbox` / `sent` / `drafts` / `trash`), `is_read` (0/1), `is_starred` (0/1),
   `provider_id`, `received_at`.
@@ -268,7 +268,7 @@ Why a proxy instead of calling Accounts from the browser: no CORS, no third-part
 the "401 means signed out" rule stays in one place (`worker/src/accounts.ts`).
 
 * **Unread per account** comes from Mail's D1 (`folder='inbox' AND is_read=0`), grouped in one
-  query — and only for usernames Accounts just confirmed, so it cannot be used to count
+  query - and only for usernames Accounts just confirmed, so it cannot be used to count
   another mailbox.
 * **Emails are derived** (`username@APP_DOMAIN`), never taken from the upstream body.
 * **Switching clears every cache** before the next paint, and `App.tsx` keys `MailProvider` by
@@ -290,18 +290,18 @@ Every Bansify app must show the *same* sheet, the way Gmail, Keep and Play show 
 OneGoogle bar. Accounts hosts it once at
 `${accountsWebOrigin}/widget/account-menu.js`. It registers a global menu object
 (`window.BansifyAccountMenu`, or the legacy `window.GothwadAccountMenu` that Accounts still
-ships today — the loader accepts both, preferred name first), and Mail consumes it:
+ships today - the loader accepts both, preferred name first), and Mail consumes it:
 
-* `src/services/accountWidget.ts` — the loader. It imports the module once (dynamic
+* `src/services/accountWidget.ts` - the loader. It imports the module once (dynamic
   `import(/* @vite-ignore */ url)`, which is CORS-fetched; Accounts serves `/widget/*` with
   `Access-Control-Allow-Origin: *`), caches it, and **preloads it during idle time right after the
   session boots**, so the first avatar tap opens the sheet with no network wait. Failures resolve
   to a result object instead of throwing.
-* `src/services/accountMenu.ts` — a pure mapping from Mail's state to the widget's
+* `src/services/accountMenu.ts` - a pure mapping from Mail's state to the widget's
   `open(state, opts)`: user, accounts (with real `avatarUrl`), `activeId`, `authuser`, `theme`,
   unread `badges`, `accountHref(acct) → /u/<n>/` (so Ctrl/Cmd/middle-click opens that mailbox in
   a new tab), `nextUrl`, `manageAccountHref`, and the handlers.
-* `src/components/AccountSheet.tsx` — the host. It opens the widget on the anchor element that
+* `src/components/AccountSheet.tsx` - the host. It opens the widget on the anchor element that
   was tapped, pushes `update()` while the sheet is open (new mail → new pills, theme toggle → new
   palette), and keeps React state in sync when the widget closes itself.
 * Switching, sign-out, draft flushing and cache purging stay in **Mail's** handlers. The widget
@@ -350,7 +350,7 @@ mail/u/1/  →   /u/1/           (alias, rewritten on boot)
   elsewhere; the tab is sent to `reauthUrl` for exactly that account instead of being signed out.
 * Deep links need the host to serve `index.html`: `public/_redirects` (`/u/*` and `/mail/u/*`,
   200) for Pages, `appType: 'spa'` for the dev server. Assets are root-relative everywhere, so
-  `/u/1/` loads them — `tests/assets.test.ts` walks the HTML and fails on a relative `src`.
+  `/u/1/` loads them - `tests/assets.test.ts` walks the HTML and fails on a relative `src`.
 
 ### Local testing of the switcher
 
@@ -409,7 +409,7 @@ drives the same widget inside jsdom (the test installs the stand-in as
 1. Validate: recipients (max 25), subject, body (max 100,000 characters). Strip and check
    the addresses.
 2. If no outbound provider is configured, return **503 `sending_not_configured`**. The provider
-   is pluggable (`worker/src/send/`, chosen by `MAIL_SEND_PROVIDER`) — see
+   is pluggable (`worker/src/send/`, chosen by `MAIL_SEND_PROVIDER`) - see
    [SENDING.md](SENDING.md).
 3. Check the daily cap: sent rows today for this user, against `DAILY_SEND_LIMIT` (default
    30). Over the cap returns **429**.
@@ -464,7 +464,7 @@ The Worker also returns the raw HTML. The iframe is the protection, not the serv
 
 | What | Default | Config |
 | --- | --- | --- |
-| Sends per user per UTC day | 30 | `DAILY_SEND_LIMIT` (free plan: keep 20–50) |
+| Sends per user per UTC day | 30 | `DAILY_SEND_LIMIT` (free plan: keep 20-50) |
 | Inbound size | 10 MB | `MAX_INBOUND_BYTES` |
 | Recipients per message | 25 | code (`MAX_RECIPIENTS`) |
 | List page size | 50 in the app, max 100 in the API | code |
@@ -486,7 +486,7 @@ locally.
 
 - **No service key at all**: D1 is reached through the Worker's `DB` binding, so there is no
   database credential to leak.
-- **Gzip bodies**: 5–8x smaller rows is what makes ~250,000 mails fit in the free 500 MB D1.
+- **Gzip bodies**: 5-8x smaller rows is what makes ~250,000 mails fit in the free 500 MB D1.
 - **`size_bytes` per row**: usage (`SUM`) and quota enforcement stay O(1)-ish, no scanning of
   bodies.
 - **Auto-bootstrap schema**: a fresh D1 database works on the first request, and a deploy

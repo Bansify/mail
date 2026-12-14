@@ -7,7 +7,7 @@
 //
 // Isolation rule (the same one every other query follows): `username` comes
 // from the verified session and is the first condition of the WHERE clause, so a
-// batch can never touch a row that belongs to somebody else — not even if the
+// batch can never touch a row that belongs to somebody else - not even if the
 // caller sends a valid id from another mailbox. Nothing is reported back about
 // ids that were not theirs; the response only carries a count.
 // =============================================================================
