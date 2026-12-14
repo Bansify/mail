@@ -80,7 +80,7 @@ test('MAIL_SEND_PROVIDER=cloudflare uses the binding and never calls Brevo', asy
 
   assert.equal(calls.length, 1);
   const message = calls[0];
-  assert.equal(message.from, 'alice@bansify.com', 'From is username@APP_DOMAIN, like the Brevo path');
+  assert.equal(message.from, 'Alice Sharma <alice@bansify.com>', 'From carries the display name, like the Brevo path');
   assert.deepEqual(message.to, ['bob@example.com']);
   assert.deepEqual(message.cc, ['carol@example.com']);
   assert.equal(message.subject, 'Hi');
