@@ -13,6 +13,7 @@
 
 import type { EmailBinding } from '../config';
 import { HttpError } from '../http';
+import { toBase64 } from '../compose-attachments';
 import type { OutboundMail } from './types';
 
 export async function sendViaCloudflare(binding: EmailBinding, mail: OutboundMail): Promise<string> {
@@ -29,6 +30,14 @@ export async function sendViaCloudflare(binding: EmailBinding, mail: OutboundMai
   if (mail.inReplyTo) headers['In-Reply-To'] = mail.inReplyTo;
   if (mail.references) headers.References = mail.references;
   if (Object.keys(headers).length) message.headers = headers;
+  if (mail.attachments?.length) {
+    message.attachments = mail.attachments.map((file) => ({
+      content: toBase64(file.content),
+      filename: file.filename,
+      type: file.type,
+      disposition: 'attachment',
+    }));
+  }
 
   try {
     const result = await binding.send(message);

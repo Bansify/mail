@@ -60,6 +60,10 @@ export interface ComposeData {
   inReplyTo?: string | null;
   references?: string | null;
   threadId?: string | null;
+  /** Staged upload ids from POST /api/mail/attachments. */
+  attachmentIds?: string[];
+  /** What the compose box shows for those ids. */
+  attachments?: EmailAttachment[];
 }
 
 export interface MailUserPreferences {

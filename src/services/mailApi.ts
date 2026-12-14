@@ -172,6 +172,8 @@ export class ApiError extends Error {
 interface ApiRequestInit {
   method?: string;
   body?: unknown;
+  /** Multipart body (file uploads). The browser sets the boundary header. */
+  formData?: FormData;
   /** Owning page can cancel the call; an aborted call rejects with ApiError 0. */
   signal?: AbortSignal;
   /** Override the tab's account index (used by the deferred session call). */
@@ -189,7 +191,8 @@ async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
     ...authUserHeaders(init.authuser),
     ...init.headers,
   };
-  if (init.body !== undefined) headers['content-type'] = 'application/json';
+  // Never set content-type for FormData: the browser must add the boundary.
+  if (init.formData === undefined && init.body !== undefined) headers['content-type'] = 'application/json';
 
   let res: Response;
   try {
@@ -198,7 +201,7 @@ async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
       credentials: 'include',
       headers,
       signal: init.signal,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.formData ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
     });
   } catch {
     // Includes AbortError: a cancelled call is not a network failure the user
@@ -397,12 +400,31 @@ export const mailApi = {
       references?: string | null;
       threadId?: string | null;
       draftId?: string;
+      attachmentIds?: string[];
     },
     opts: { authuser?: number } = {}
   ) =>
     request<{ id: string | null; sent: true; saved: boolean; remainingToday: number }>('/mail/send', {
       method: 'POST',
       body: payload,
+      authuser: opts.authuser,
+    }),
+
+  /** Stage one file for the next send. The Worker stores it in B2. */
+  uploadAttachment: (file: File, opts: { authuser?: number } = {}) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ attachment: { id: string; name: string; type: string; size: number } }>('/mail/attachments', {
+      method: 'POST',
+      formData: form,
+      authuser: opts.authuser,
+    });
+  },
+
+  /** Drop a staged file before sending. */
+  deleteAttachment: (id: string, opts: { authuser?: number } = {}) =>
+    request<{ ok: true }>(`/mail/attachments/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
       authuser: opts.authuser,
     }),
 };

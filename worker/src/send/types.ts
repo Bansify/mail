@@ -6,6 +6,13 @@
 // provider. Adding a provider means adding one file here, not editing the route.
 // =============================================================================
 
+/** One file on the wire: bytes plus what the recipient sees. */
+export interface OutboundAttachment {
+  filename: string;
+  type: string;
+  content: Uint8Array;
+}
+
 /** Exactly what goes out. Addresses are already validated by the route. */
 export interface OutboundMail {
   from: string;
@@ -17,6 +24,8 @@ export interface OutboundMail {
   html: string;
   inReplyTo?: string | null;
   references?: string | null;
+  /** Empty or absent means a plain message with no files. */
+  attachments?: OutboundAttachment[];
 }
 
 /** The providers this Worker knows how to talk to. */
