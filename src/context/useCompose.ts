@@ -111,6 +111,7 @@ export function useCompose({
             references: snapshot.references ?? null,
             threadId: snapshot.threadId ?? null,
             draftId: capturedDraftId,
+            attachmentIds: snapshot.attachmentIds,
           },
           { authuser: targetAuthuser }
         );

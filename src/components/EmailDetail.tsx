@@ -28,7 +28,7 @@ import {
   htmlToReadableText,
   sanitizeEmailHtml,
 } from '../lib/sanitizeHtml';
-import { authuserSuffix, formatBytes, resolveInlineImages, skippedReasonText } from '../lib/attachments';
+import { attachmentUrl, formatBytes, resolveInlineImages, skippedReasonText } from '../lib/attachments';
 import { EmailDetailToolbar } from './EmailDetailToolbar';
 import { EmailAuthBadge, EmailThreadPanel, printEmailMessage, RawHeadersModal } from './EmailDetailViews';
 
@@ -343,7 +343,7 @@ export const EmailDetail: React.FC = () => {
                     </div>
                     {downloadable && (
                       <a
-                        href={`/api/mail/messages/${encodeURIComponent(selectedEmail.id)}/attachments/${encodeURIComponent(att.id as string)}${authuserSuffix()}`}
+                        href={attachmentUrl(selectedEmail.id, att.id as string)}
                         className="shrink-0 text-xs font-semibold text-light-primary dark:text-dark-primary hover:underline"
                         download={att.name}
                       >

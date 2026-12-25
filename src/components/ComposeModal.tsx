@@ -40,12 +40,12 @@ export const ComposeModal: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // A different draft means a different attachment set; staged files stay on the
-  // server until the user removes them or the send promotes them.
+  const prevDraftIdRef = useRef<string | undefined>(composeState.data.id);
   useEffect(() => {
-    setAttachments([]);
-  }, [composeState.data.id]);
+    if (!isOpen) { prevDraftIdRef.current = undefined; setAttachments([]); return; }
+    if (composeState.data.id && prevDraftIdRef.current && composeState.data.id !== prevDraftIdRef.current) setAttachments([]);
+    prevDraftIdRef.current = composeState.data.id;
+  }, [isOpen, composeState.data.id]);
 
   const handlePickFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;

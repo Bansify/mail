@@ -96,7 +96,15 @@ export interface ApiMessage {
   receivedAt: string;
   isRead: boolean;
   isStarred: boolean;
-  attachments: Array<{ name: string; type: string; size: number }>;
+  attachments: Array<{
+    id?: string;
+    key?: string;
+    name: string;
+    type: string;
+    size: number;
+    contentId?: string;
+    skippedReason?: string;
+  }>;
   bodyText?: string;
   bodyHtml?: string | null;
   messageId?: string | null;
