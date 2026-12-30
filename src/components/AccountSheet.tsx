@@ -34,6 +34,8 @@ export interface AccountSheetProps {
 export const AccountSheet: React.FC<AccountSheetProps> = ({ isOpen, anchorEl, onClose }) => {
   const {
     currentUser,
+    hasPlus,
+    hasVerifiedBadge,
     accounts,
     activeAccountId,
     authuser,
@@ -67,6 +69,8 @@ export const AccountSheet: React.FC<AccountSheetProps> = ({ isOpen, anchorEl, on
         accountUrl,
         href: window.location.href,
         anchorEl,
+        hasPlus,
+        hasVerifiedBadge,
         extras: [
           {
             label: 'Mail settings',
@@ -108,6 +112,8 @@ export const AccountSheet: React.FC<AccountSheetProps> = ({ isOpen, anchorEl, on
       anchorEl,
       authuser,
       currentUser,
+      hasPlus,
+      hasVerifiedBadge,
       onClose,
       setIsSettingsModalOpen,
       showToast,
@@ -153,7 +159,7 @@ export const AccountSheet: React.FC<AccountSheetProps> = ({ isOpen, anchorEl, on
     if (!isOpen || fallbackReason) return;
     const { state, opts } = buildRef.current();
     updateAccountWidget(state, opts);
-  }, [isOpen, fallbackReason, accounts, accountUnread, theme, activeAccountId, authuser, accountUrl]);
+  }, [isOpen, fallbackReason, accounts, accountUnread, theme, activeAccountId, authuser, accountUrl, hasPlus, hasVerifiedBadge]);
 
   if (!isOpen) return null;
   if (!fallbackReason) return null;
@@ -161,6 +167,8 @@ export const AccountSheet: React.FC<AccountSheetProps> = ({ isOpen, anchorEl, on
     <AccountSheetFallback
       accounts={accounts}
       activeId={activeAccountId}
+      hasPlus={hasPlus}
+      hasVerifiedBadge={hasVerifiedBadge}
       unread={accountUnread}
       accountUrl={accountUrl}
       addAccountUrl={addAccountUrl}

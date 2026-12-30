@@ -17,6 +17,7 @@ import { useMailbox } from './useMailbox';
 import { useCompose } from './useCompose';
 import { useMailboxSettings } from './useMailboxSettings';
 import { useAccountsSwitcher } from './useAccountsSwitcher';
+import { useEntitlements } from '../hooks/useEntitlements';
 import { extractEmailAddress } from '../lib/sanitizeHtml';
 
 const DEFAULT_PREFERENCES: MailUserPreferences = {
@@ -355,6 +356,7 @@ export const MailProvider: React.FC<{
     [filteredEmails, mailbox]
   );
 
+  const entitlements = useEntitlements(accountsWebOrigin, authuser, user.username);
   const currentUser: UserProfile = useMemo(
     () => ({
       username: user.username,
@@ -443,6 +445,8 @@ export const MailProvider: React.FC<{
     blockSender,
     unblockSender,
     currentUser,
+    hasPlus: entitlements.hasPlus,
+    hasVerifiedBadge: entitlements.hasVerifiedBadge,
     sendRemainingToday,
     dailySendLimit,
     sessionMetaStatus,

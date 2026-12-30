@@ -14,6 +14,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useMail } from '../context/MailContext';
+import { PlusAvatarFrame, VerifiedTick } from './PlusBadge';
 import type { RetentionLimit } from '../services/mailApi';
 import { ScallopBadge, StarburstEmblem } from './RailBits';
 import { SettingsAboutSection } from './SettingsAboutSection';
@@ -60,6 +61,8 @@ export const SettingsModal: React.FC = () => {
     theme,
     toggleTheme,
     currentUser,
+    hasPlus,
+    hasVerifiedBadge,
     accountUrl,
     sendRemainingToday,
     dailySendLimit,
@@ -174,22 +177,25 @@ export const SettingsModal: React.FC = () => {
 
               <div className="relative overflow-hidden rounded-[24px] bg-light-surface-container dark:bg-dark-surface-container p-4 sm:p-5 space-y-4">
                 <div className="relative z-10 flex items-center gap-3.5">
-                  <span className="w-14 h-14 rounded-full overflow-hidden bg-light-primary-container dark:bg-dark-primary-container text-white flex items-center justify-center text-lg font-bold shrink-0 ring-2 ring-light-primary/20 dark:ring-dark-primary/30">
-                    {currentUser.avatarUrl ? (
-                      <img
-                        src={currentUser.avatarUrl}
-                        alt=""
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      currentUser.avatarText
-                    )}
-                  </span>
+                  <PlusAvatarFrame active={hasPlus || hasVerifiedBadge}>
+                    <span className={`${hasPlus || hasVerifiedBadge ? 'w-12 h-12' : 'w-14 h-14'} rounded-full overflow-hidden bg-light-primary-container dark:bg-dark-primary-container text-white flex items-center justify-center text-lg font-bold shrink-0 ${hasPlus || hasVerifiedBadge ? '' : 'ring-2 ring-light-primary/20 dark:ring-dark-primary/30'}`}>
+                      {currentUser.avatarUrl ? (
+                        <img
+                          src={currentUser.avatarUrl}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        currentUser.avatarText
+                      )}
+                    </span>
+                  </PlusAvatarFrame>
 
                   <div className="min-w-0 flex-1">
-                    <p className="text-base font-bold text-light-on-surface dark:text-dark-on-surface truncate">
-                      {currentUser.name || currentUser.username}
+                    <p className="inline-flex items-center gap-1.5 max-w-full text-base font-bold text-light-on-surface dark:text-dark-on-surface">
+                      <span className="truncate">{currentUser.name || currentUser.username}</span>
+                      {hasVerifiedBadge && <VerifiedTick size={17} />}
                     </p>
                     <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
                       {currentUser.email}

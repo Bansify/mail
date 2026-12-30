@@ -43,6 +43,8 @@ export interface BuildMenuArgs {
   /** Current address, used as the return target after "Add another account". */
   href: string;
   anchorEl: HTMLElement | null;
+  hasPlus?: boolean;
+  hasVerifiedBadge?: boolean;
   extras?: MenuExtraAction[];
   handlers: {
     onSwitchAccount: (account: AccountSummary) => void;
@@ -100,6 +102,8 @@ export function buildAccountMenu(args: BuildMenuArgs): AccountMenuInput {
     accounts: args.accounts,
     activeId: args.activeId,
     authuser: args.authuser,
+    ...(typeof args.hasPlus === 'boolean' ? { hasPlus: args.hasPlus } : {}),
+    ...(typeof args.hasVerifiedBadge === 'boolean' ? { hasVerifiedBadge: args.hasVerifiedBadge } : {}),
   };
 
   const opts = {
