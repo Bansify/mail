@@ -151,3 +151,59 @@
   100% { transform: translateX(320%); }
 }
 
+/* Signature animated Bansify Plus profile ring + verified blue tick */
+.bansify-plus-avatar-wrap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9999px;
+  padding: 2.5px;
+  flex-shrink: 0;
+  isolation: isolate;
+}
+.bansify-plus-avatar-wrap::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(124, 120, 255, 0.34) 48%, transparent 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+.bansify-plus-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 0deg,
+    #4b46c8,
+    #7c78ff,
+    #38bdf8,
+    #34d399,
+    #ffb885,
+    #f472b6,
+    #7c78ff,
+    #4b46c8
+  );
+  animation: bansify-plus-ring-spin 5s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+.bansify-plus-avatar-inner {
+  position: relative;
+  z-index: 2;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px var(--color-light-surface);
+}
+.dark .bansify-plus-avatar-inner {
+  box-shadow: 0 0 0 2px var(--color-dark-surface);
+}
+@keyframes bansify-plus-ring-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bansify-plus-ring { animation: none; }
+}
+

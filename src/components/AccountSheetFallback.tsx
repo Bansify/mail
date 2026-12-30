@@ -9,10 +9,13 @@
 import React, { useEffect, useRef } from 'react';
 import { X, Check, Plus, LogOut, ExternalLink, Settings, Sun, Moon, Mail } from 'lucide-react';
 import type { AccountSummary } from '../services/mailApi';
+import { PlusAvatarFrame, VerifiedTick } from './PlusBadge';
 
 export interface AccountSheetFallbackProps {
   accounts: AccountSummary[];
   activeId: string | null;
+  hasPlus?: boolean;
+  hasVerifiedBadge?: boolean;
   unread: Record<string, number>;
   accountUrl: string;
   addAccountUrl: string | null;
@@ -111,6 +114,8 @@ export const AccountSheetFallback: React.FC<AccountSheetFallbackProps> = (props)
         <ul className="space-y-0.5">
           {accounts.map((account) => {
             const isActive = account.id === activeId;
+            const showVerified = isActive && Boolean(props.hasVerifiedBadge);
+            const showRing = isActive && Boolean(props.hasPlus || props.hasVerifiedBadge);
             const count = unread[account.username] ?? 0;
             return (
               <li key={account.id} className="flex items-center gap-2 rounded-full px-2 hover:bg-neutral-100 dark:hover:bg-[#2a2a2a]">
@@ -120,10 +125,15 @@ export const AccountSheetFallback: React.FC<AccountSheetFallbackProps> = (props)
                   aria-current={isActive ? 'true' : undefined}
                   className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 text-left"
                 >
-                  <Avatar account={account} size={40} />
+                  <PlusAvatarFrame active={showRing}>
+                    <Avatar account={account} size={showRing ? 36 : 40} />
+                  </PlusAvatarFrame>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-neutral-900 dark:text-white">
-                      {account.name || account.username}
+                    <span className="inline-flex items-center gap-1 max-w-full">
+                      <span className="truncate text-sm font-medium text-neutral-900 dark:text-white">
+                        {account.name || account.username}
+                      </span>
+                      {showVerified && <VerifiedTick size={14} />}
                     </span>
                     <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">
                       {account.email}

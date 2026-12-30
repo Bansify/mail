@@ -160,6 +160,8 @@ export interface MailContextType {
 
   // Signed-in user (from the Accounts session, via the Worker)
   currentUser: UserProfile;
+  hasPlus: boolean;
+  hasVerifiedBadge: boolean;
   sendRemainingToday: number | null;
   dailySendLimit: number | null;
   /** Where the deferred unread/quota strip stands (skeleton, retry, numbers). */

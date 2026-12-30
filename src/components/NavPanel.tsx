@@ -28,6 +28,7 @@ import {
 import { useMail } from '../context/MailContext';
 import type { EmailFolder } from '../types/email';
 import { RailItem, ScallopBadge } from './RailBits';
+import { PlusAvatarFrame, VerifiedTick } from './PlusBadge';
 
 export const FOLDERS: Array<{
   id: EmailFolder;
@@ -86,6 +87,8 @@ export const NavPanel: React.FC<NavPanelProps> = ({
     setCurrentFolder,
     openCompose,
     currentUser,
+    hasPlus,
+    hasVerifiedBadge,
     unreadInboxCount,
     accounts,
     isSettingsModalOpen,
@@ -304,18 +307,23 @@ export const NavPanel: React.FC<NavPanelProps> = ({
               isOpen ? '' : 'justify-center'
             }`}
           >
-            <span className="w-9 h-9 rounded-full overflow-hidden bg-light-primary-container dark:bg-dark-primary-container text-white flex items-center justify-center text-xs font-bold shrink-0">
-              {currentUser.avatarUrl ? (
-                <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover block" />
-              ) : (
-                initial
-              )}
-            </span>
+            <PlusAvatarFrame active={hasPlus || hasVerifiedBadge}>
+              <span className={`${hasPlus || hasVerifiedBadge ? 'w-8 h-8' : 'w-9 h-9'} rounded-full overflow-hidden bg-light-primary-container dark:bg-dark-primary-container text-white flex items-center justify-center text-xs font-bold shrink-0`}>
+                {currentUser.avatarUrl ? (
+                  <img src={currentUser.avatarUrl} alt="" className="w-full h-full object-cover block" />
+                ) : (
+                  initial
+                )}
+              </span>
+            </PlusAvatarFrame>
             {isOpen && (
               <span className="min-w-0 flex flex-col text-left">
                 {currentUser.name && (
-                  <span className="text-[13px] font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
-                    {currentUser.name}
+                  <span className="inline-flex items-center gap-1 min-w-0">
+                    <span className="text-[13px] font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
+                      {currentUser.name}
+                    </span>
+                    {hasVerifiedBadge && <VerifiedTick size={14} />}
                   </span>
                 )}
                 <span className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
